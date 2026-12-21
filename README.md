@@ -1,5 +1,7 @@
 # wang-mongo
 
+English | [简体中文](README-CN.md)
+
 BSON encoder/decoder and MongoDB OP_MSG (opcode 2013) plaintext TCP client in pure Wang.
 
 - `Node` document tree: `NewDoc`, `SetString/Int32/Int64/Double/Bool/Null/BinaryHex/Oid/Date/Doc`, `NewArray`, `PushDoc/String/...`, `Find/Get*`.
