@@ -116,7 +116,7 @@ pub fn GetArray(d: Node, key: string) -> Node { let n = Find(d, key); if (n.Kind
 
 fn HexByte(v: int64) -> string {
     let digits: string = "0123456789abcdef";
-    let n: int64 = v % 256;
+    var n: int64 = (v % 256 + 256) % 256;
     let hi: int64 = (n - n % 16) / 16;
     let lo: int64 = n % 16;
     return digits.Substr(hi as int32, 1) + digits.Substr(lo as int32, 1);
@@ -137,7 +137,12 @@ fn LeHex(v: int64, width: int64) -> string {
     var out: string = "";
     var x: int64 = v;
     var i: int64 = 0;
-    while (i < width) { out += HexByte(x % 256); x = x / 256; i += 1; }
+    while (i < width) {
+        var octet = (x % 256 + 256) % 256;
+        out += HexByte(octet);
+        x = (x - octet) / 256;
+        i += 1;
+    }
     return out;
 }
 
@@ -147,7 +152,9 @@ fn ReadLE(hex: string, pos: int64, width: int64) -> int64 {
     while (i >= 0) {
         let hi: int64 = HexVal(hex.Substr((pos + i * 2) as int32, 1));
         let lo: int64 = HexVal(hex.Substr((pos + i * 2 + 1) as int32, 1));
-        v = v * 256 + hi * 16 + lo;
+        var octet: int64 = hi * 16 + lo;
+        if (width == 8 && i == 7 && octet >= 128) { octet -= 256; }
+        v = v * 256 + octet;
         i -= 1;
     }
     return v;
@@ -261,6 +268,7 @@ fn ParseNode(p: Parser, kind: string, key: string) -> Node {
         p.Pos += 16;
     } else if (kind == "int32") {
         n.I = ReadLE(p.Hex, p.Pos, 4);
+        if (n.I >= 2147483648) { n.I -= 4294967296; }
         p.Pos += 8;
     } else if (kind == "null") {
         n.Kind = "null";
@@ -344,57 +352,61 @@ pub class Client {
         return new Client { handle: h, host: host, port: port, request_id: 0, database: db, connected: true };
     }
 
+    fn TransportFailure(error: string, responseId: int64) -> CommandResult {
+        self.Close();
+        return new CommandResult { Ok: false, Reply: NewDoc(), Error: error, RequestId: responseId };
+    }
+
     fn Command(cmd: Node) -> CommandResult {
+        if (!self.connected) { return new CommandResult { Ok: false, Reply: NewDoc(), Error: "connection_closed", RequestId: 0 }; }
         let d = NewDoc();
         var i: int64 = 0;
         while (i < cmd.Children.Len()) { d.Children.Push(cmd.Children.Get(i as int32)); i += 1; }
         SetString(d, "$db", self.database);
         let bson: string = Encode(d);
+        if (self.request_id >= 2147483647) { self.request_id = 0; }
         self.request_id += 1;
         let body_len: int64 = 4 + 1 + bson.Len() / 2;
         let total: int64 = 16 + body_len;
         let frame: string = LeHex(total, 4) + LeHex(self.request_id, 4) + "00000000" + "dd070000" + "00000000" + "00" + bson;
-        Net.TcpSendHex(self.handle, frame);
+        if (total > 48000000 || Net.TcpSendHex(self.handle, frame) != total) { return self.TransportFailure("short_write_or_message_too_large", self.request_id); }
         let header: string = RecvExactHex(self.handle, 16);
         if (header.Len() < 32) {
-            return new CommandResult { Ok: false, Reply: NewDoc(), Error: "connection_closed", RequestId: 0 };
+            return self.TransportFailure("connection_closed", 0);
         }
         let length: int64 = ReadLE(header, 0, 4);
         let resp_to: int64 = ReadLE(header, 16, 4);
         let op: int64 = ReadLE(header, 24, 4);
-        if (length < 21 || length > 48000000) {
-            return new CommandResult { Ok: false, Reply: NewDoc(), Error: "bad_message_length", RequestId: resp_to };
+        if (resp_to != self.request_id) { return self.TransportFailure("response_id_mismatch", resp_to); }
+        if (length < 26 || length > 48000000) {
+            return self.TransportFailure("bad_message_length", resp_to);
         }
         let rest: string = RecvExactHex(self.handle, length - 16);
         if (rest.Len() != (length - 16) * 2) {
-            return new CommandResult { Ok: false, Reply: NewDoc(), Error: "truncated_message", RequestId: resp_to };
+            return self.TransportFailure("truncated_message", resp_to);
         }
         if (op != 2013) {
-            return new CommandResult { Ok: false, Reply: NewDoc(), Error: "unexpected_opcode:" + ToString(op), RequestId: resp_to };
+            return self.TransportFailure("unexpected_opcode:" + ToString(op), resp_to);
         }
+        // This client only supports one uncompressed body section and no flags.
+        if (ReadLE(rest, 0, 4) != 0) { return self.TransportFailure("unsupported_message_flags", resp_to); }
         // Skip flagBits (4 bytes); expect section kind 0 (body).
         var pos: int64 = 8;
         while (pos + 2 <= rest.Len()) {
             let kind: string = rest.Substr(pos as int32, 2);
             pos += 2;
             if (kind == "00") {
+                if (rest.Len() - pos < 10 || ReadLE(rest, pos, 4) * 2 != rest.Len() - pos || !rest.EndsWith("00")) { return self.TransportFailure("invalid_bson_frame", resp_to); }
                 let reply: Node = Decode(rest.Substr(pos as int32, rest.Len() - pos as int32));
-                let ok_v: float64 = GetDouble(reply, "ok");
-                let ok_i: int64 = GetInt(reply, "ok");
-                let good: bool = ok_v == 1.0 || ok_i == 1;
+                var ok = Find(reply, "ok");
+                var good: bool = (ok.Kind == "double" && ok.F == 1.0) || ((ok.Kind == "int32" || ok.Kind == "int64") && ok.I == 1);
                 var err: string = "";
                 if (!good) { err = GetString(reply, "errmsg"); if (err == "") { err = "command_failed"; } }
                 return new CommandResult { Ok: good, Reply: reply, Error: err, RequestId: resp_to };
             }
-            if (kind == "01") {
-                // Skip document sequence section: int32 size includes size itself.
-                let size: int64 = ReadLE(rest, pos, 4);
-                pos += size * 2;
-            } else {
-                break;
-            }
+            return self.TransportFailure("unsupported_body_section", resp_to);
         }
-        return new CommandResult { Ok: false, Reply: NewDoc(), Error: "missing_body_section", RequestId: resp_to };
+        return self.TransportFailure("missing_body_section", resp_to);
     }
 
     pub fn Ping() -> CommandResult {

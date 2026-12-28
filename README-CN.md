@@ -9,3 +9,11 @@
 - `Client`：`Connect`、`Ping`、`Hello`、`Insert`、`Find`、`Count`、`DeleteOne`、`Close`；追加 `$db`，发送 OP_MSG body section 并校验 `ok`。
 - 不包含 TLS、SCRAM/SASL 认证、OP_QUERY 旧协议、document sequence 响应，以及 firstBatch 之外的 update/aggregation/cursor。
 - 包含回环 OP_MSG mock 测试和可选的 Kiri MongoDB 集成测试（`WANG_MONGO_PORT`，默认 17017）。
+
+## 正确性边界
+
+- BSON 有符号 int32/int64、负数 UTC 时间戳与 IEEE 754 double 位模式保持精确小端线表示，覆盖有符号最小值。
+- OP_MSG 必须匹配请求 ID、opcode 2013、无 flags、单个 body 且顶层 BSON 长度一致。非法帧及检测到的短写关闭连接；后续请求直接失败，不发送新数据。`ok` 必须是精确数字 1。
+- 仅可信隔离环境的明文协议子集。尚未全面防御畸形嵌套 BSON、网络异常、超大编码和未知 flags/section；TLS、认证和实际服务互操作未验收。
+
+Wang 1.0.9（macOS arm64）定向 VM/Native 各 4/4：实际 localhost OP_MSG ping/insert/find、错误响应 ID/关闭连接、BSON 有符号线向量均通过。本轮未连接真实 MongoDB 服务或使用任何凭据。

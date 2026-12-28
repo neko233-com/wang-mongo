@@ -106,3 +106,60 @@ fn op_msg_client_ping_insert_find_loopback() {
     c.Close();
     AssertEq(done.Receive(), 1);
 }
+
+@Test
+fn SignedBsonValuesMatchWire() {
+    var d = mongo.NewDoc();
+    mongo.SetInt32(d, "x", -1);
+    AssertEq(mongo.Encode(d), "0c000000107800ffffffff00");
+    AssertEq(mongo.GetInt(mongo.Decode("0c000000107800ffffffff00"), "x"), -1);
+    var values = mongo.NewDoc();
+    mongo.SetInt32(values, "min32", -2147483648);
+    mongo.SetInt64(values, "min64", -9223372036854775807 - 1);
+    mongo.SetInt64(values, "neg64", -9000000000);
+    mongo.SetDate(values, "beforeEpoch", -1);
+    mongo.SetDouble(values, "fraction", -0.5);
+    var result = mongo.Decode(mongo.Encode(values));
+    AssertEq(mongo.GetInt(result, "min32"), -2147483648);
+    AssertEq(mongo.GetInt(result, "min64"), -9223372036854775807 - 1);
+    AssertEq(mongo.GetInt(result, "neg64"), -9000000000);
+    AssertEq(mongo.GetInt(result, "beforeEpoch"), -1);
+    AssertEq(mongo.GetDouble(result, "fraction"), -0.5);
+}
+
+fn WrongResponseMock(address: Channel<string>, finished: Channel<int>) {
+    var listener = Net.TcpListen("127.0.0.1:0");
+    address.Send(Net.LocalAddr(listener));
+    var handle = Net.TcpAccept(listener);
+    Net.SetTimeout(handle, 2000);
+    var header = Net.TcpRecvHex(handle, 16);
+    var length = mongo.ReadLEPub(header, 0, 4);
+    var body = Net.TcpRecvHex(handle, (length - 16) as int32);
+    var requestId = mongo.ReadLEPub(header, 8, 4);
+    var reply = mongo.NewDoc();
+    mongo.SetInt32(reply, "ok", 1);
+    var bson = mongo.Encode(reply);
+    var response = mongo.LeHexPub(21 + bson.Len() / 2, 4) + "00000000" + mongo.LeHexPub(requestId + 1, 4) + "dd0700000000000000" + bson;
+    Net.TcpSendHex(handle, response);
+    var remaining = Net.TryTcpRecv(handle, 16);
+    Net.Close(handle); Net.Close(listener);
+    if (Result.IsErr(remaining) || Result.UnwrapOr(remaining, "") == "") { finished.Send(1); } else { finished.Send(0); }
+}
+
+@Test
+fn WrongResponseIdInvalidatesConnection() {
+    var address: Channel<string> = Channel.Create(1);
+    var finished: Channel<int> = Channel.Create(1);
+    wang func WrongResponseMock(address, finished);
+    var host = address.Receive();
+    var colon = host.IndexOf(":");
+    var client = mongo.Connect(host.Substr(0, colon as int32), host.Substr((colon + 1) as int32, (host.Len() - colon - 1) as int32).ToI64(), "fixture");
+    var first = client.Ping();
+    Assert(!first.Ok);
+    AssertEq(first.Error, "response_id_mismatch");
+    var second = client.Ping();
+    Assert(!second.Ok);
+    AssertEq(second.Error, "connection_closed");
+    client.Close();
+    AssertEq(finished.Receive(), 1);
+}
