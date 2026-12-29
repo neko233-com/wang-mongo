@@ -1,0 +1,9 @@
+[package]
+name = "wang-mongo-scram-tls"
+version = "0.1.0"
+entry = "src/Lib.wang"
+description = "Optional native verified TLS1.3 bounded MongoDB standalone SCRAM client"
+
+[dependencies]
+mongo = { git = "https://github.com/neko233-com/wang-mongo", branch = "main" }
+client = { git_package = { origin = "https://github.com/neko233-com/wang-mongo", branch = "main", subdir = "scram" } }

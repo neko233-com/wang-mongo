@@ -95,7 +95,7 @@ fn localEndpoint(address:string)->bool {
     for i in 0..port.Len(){const digit="0123456789".IndexOf(port.Substr(i,1));if(digit<0){return false;}n=n*10+digit;}
     return n>=1&&n<=65535;
 }
-class readResult { Ok:bool; Data:bytes; }
+pub class WireRead { readonly Ok:bool; readonly Data:bytes; }
 pub class CommandResult { readonly Ok:bool; readonly Error:string; readonly UnknownOutcome:bool; readonly Reply:mongo.Node; }
 fn failed(reason:string,unknown:bool)->CommandResult{return new CommandResult{Ok:false,Error:reason,UnknownOutcome:unknown,Reply:mongo.NewDoc()};}
 pub interface Session {
@@ -108,18 +108,31 @@ pub interface Session {
     fn DeleteOne(collection:string,filter:mongo.Node)->CommandResult;
     fn Close();
 }
-class sessionState implements Session {
+// Explicit trusted transport integration. Engine only borrows the same
+// private, already connected transport during checked synchronous calls.
+// Implementations must not retain raw aliases or claim unverified trust.
+pub interface TrustedWireTransport {
+    fn IsOpen()->bool;
+    fn ReadExact(count:int32,deadline:int64)->WireRead;
+    fn WriteAll(data:bytes,deadline:int64)->bool;
+    fn Close();
+}
+pub interface TrustedSessionEngine {
+    fn IsAuthenticated()->bool;
+    fn Error()->string;
+    fn Authenticate(transport:TrustedWireTransport,authDatabase:string,user:string,password:string,nonce:string,deadline:int64)->bool;
+    fn Ping(transport:TrustedWireTransport)->CommandResult;
+    fn InsertOne(transport:TrustedWireTransport,collection:string,document:mongo.Node)->CommandResult;
+    fn FindOne(transport:TrustedWireTransport,collection:string,filter:mongo.Node)->CommandResult;
+    fn Count(transport:TrustedWireTransport,collection:string,filter:mongo.Node)->CommandResult;
+    fn DeleteOne(transport:TrustedWireTransport,collection:string,filter:mongo.Node)->CommandResult;
+    fn Close(transport:TrustedWireTransport);
+}
+class plainWire implements TrustedWireTransport {
     private socket:int64;
     private readonly poll:bytes;
-    private readonly database:string;
-    private readonly timeoutMs:int32;
-    private requestId:int64;
-    private authenticated:bool;
-    private error:string;
-    fn IsOpen()->bool{return self.socket>0&&self.authenticated;}
-    fn Error()->string{return self.error;}
-    fn Close(){if(self.socket>0){Net.Close(self.socket);self.socket=0;}self.authenticated=false;}
-    fn abort(reason:string,unknown:bool)->CommandResult{self.Close();self.error=reason;return failed(reason,unknown);}
+    fn IsOpen()->bool{return self.socket>0;}
+    fn Close(){if(self.socket>0){Net.Close(self.socket);self.socket=0;}}
     fn wait(interest:int32,deadline:int64)->bool {
         self.poll[8]=interest;
         while(Time.NowUs()<deadline){const rem=deadline-Time.NowUs();if(rem<=0){return false;}
@@ -127,103 +140,146 @@ class sessionState implements Session {
             if(ready>0){const mask=self.poll[12];if(mask>=4&&mask%(interest*2)<interest){return false;}return Time.NowUs()<deadline;}}
         return false;
     }
-    fn readExact(count:int32,deadline:int64)->readResult {
+    fn ReadExact(count:int32,deadline:int64)->WireRead {
         var data=Bytes.New(count);var offset:int32=0;
         while(offset<count&&Time.NowUs()<deadline){const amount=Net.TryTcpRecvInto(self.socket,data,offset,count-offset);
             if(amount==-1){if(!self.wait(1,deadline)){break;}continue;}if(amount<=0){break;}offset+=amount;}
-        return new readResult{Ok:offset==count,Data:data};
+        return new WireRead{Ok:offset==count,Data:data};
     }
-    fn writeAll(data:bytes,deadline:int64)->bool {
+    fn WriteAll(data:bytes,deadline:int64)->bool {
         var offset:int32=0;while(offset<data.Len()&&Time.NowUs()<deadline){const amount=Net.TryTcpSendWindow(self.socket,data,offset,data.Len()-offset);
             if(amount==-1){if(!self.wait(2,deadline)){break;}continue;}if(amount<=0){break;}offset+=amount;}
         return offset==data.Len();
     }
-    fn command(cmd:mongo.Node,deadline:int64,mutation:bool)->CommandResult {
-        if(self.socket<=0){return failed("connection_closed",false);}
+}
+class sessionState implements TrustedSessionEngine {
+    private readonly database:string;
+    private readonly timeoutMs:int32;
+    private requestId:int64;
+    private authenticated:bool;
+    private attempted:bool;
+    private error:string;
+    fn IsAuthenticated()->bool{return self.authenticated;}
+    fn Error()->string{return self.error;}
+    fn Close(transport:TrustedWireTransport){transport.Close();self.authenticated=false;}
+    fn abort(transport:TrustedWireTransport,reason:string,unknown:bool)->CommandResult{self.Close(transport);self.error=reason;return failed(reason,unknown);}
+    fn command(transport:TrustedWireTransport,cmd:mongo.Node,deadline:int64,mutation:bool)->CommandResult {
+        if(!transport.IsOpen()){return failed("connection_closed",false);}
         if(Time.NowUs()>=deadline||!ValidateDocument(cmd)){return failed("invalid_or_expired_command",false);}
         const bson=mongo.Encode(cmd);const total=21+bson.Len()/2;
         if(total>WireLimit){return failed("request_too_large",false);}
         if(self.requestId>=2147483647){self.requestId=0;}self.requestId+=1;
         const frame=Crypto.HexDecodeBytes(mongo.LeHexPub(total,4)+mongo.LeHexPub(self.requestId,4)+"00000000dd0700000000000000"+bson);
-        if(!self.writeAll(frame,deadline)){return self.abort("transport_write_failed",true);}
-        const header=self.readExact(16,deadline);if(!header.Ok){return self.abort("transport_read_failed",true);}
+        if(!transport.WriteAll(frame,deadline)){return self.abort(transport,"transport_write_failed",true);}
+        const header=transport.ReadExact(16,deadline);if(!header.Ok||header.Data.Len()!=16){return self.abort(transport,"transport_read_failed",true);}
         const length=u32le(header.Data,0);
-        if(length<26||length>WireLimit as int64||u32le(header.Data,8)!=self.requestId||u32le(header.Data,12)!=2013){return self.abort("invalid_message_header",true);}
-        const rest=self.readExact((length as int32)-16,deadline);if(!rest.Ok){return self.abort("transport_read_failed",true);}
-        if(u32le(rest.Data,0)!=0||rest.Data[4]!=0){return self.abort("unsupported_message_shape",true);}
-        const payload=rest.Data.Slice(5,rest.Data.Len());if(!ValidateBson(payload)){return self.abort("invalid_bson",true);}
+        if(length<26||length>WireLimit as int64||u32le(header.Data,8)!=self.requestId||u32le(header.Data,12)!=2013){return self.abort(transport,"invalid_message_header",true);}
+        const rest=transport.ReadExact((length as int32)-16,deadline);if(!rest.Ok||rest.Data.Len()!=(length as int32)-16){return self.abort(transport,"transport_read_failed",true);}
+        if(u32le(rest.Data,0)!=0||rest.Data[4]!=0){return self.abort(transport,"unsupported_message_shape",true);}
+        const payload=rest.Data.Slice(5,rest.Data.Len());if(!ValidateBson(payload)){return self.abort(transport,"invalid_bson",true);}
         const doc=mongo.Decode(Crypto.HexEncode(payload));const ok=mongo.Find(doc,"ok");
         if((ok.Kind=="double"&&ok.F==1.0)||((ok.Kind=="int32"||ok.Kind=="int64")&&ok.I==1)){return new CommandResult{Ok:true,Error:"",UnknownOutcome:false,Reply:doc};}
         if((ok.Kind=="double"&&ok.F==0.0)||((ok.Kind=="int32"||ok.Kind=="int64")&&ok.I==0)){
-            if(mutation){return self.abort("server_mutation_failed",true);}return failed("server_command_failed",false);
+            if(mutation){return self.abort(transport,"server_mutation_failed",true);}return failed("server_command_failed",false);
         }
-        return self.abort("invalid_command_status",true);
+        return self.abort(transport,"invalid_command_status",true);
     }
-    fn handshake(deadline:int64)->bool {
+    fn handshake(transport:TrustedWireTransport,deadline:int64)->bool {
         const cmd=mongo.NewDoc();cmd.SetInt32("hello",1);cmd.SetString("$db","admin");
-        const reply=self.command(cmd,deadline,false);if(!reply.Ok){return false;}
+        const reply=self.command(transport,cmd,deadline,false);if(!reply.Ok){return false;}
         const version=mongo.Find(reply.Reply,"maxWireVersion");const writable=mongo.Find(reply.Reply,"isWritablePrimary");
         return version.Kind=="int32"&&version.I>=6&&version.I<=128&&writable.Kind=="bool"&&writable.B&&!mongo.Has(reply.Reply,"setName")&&!mongo.Has(reply.Reply,"msg");
     }
-    fn authenticate(authDatabase:string,user:string,password:string,nonce:string,deadline:int64)->bool {
+    fn authenticateScram(transport:TrustedWireTransport,authDatabase:string,user:string,password:string,nonce:string,deadline:int64)->bool {
         const start=scram.Start(user,nonce);if(!start.Ok){return false;}
         const cmd=mongo.NewDoc();cmd.SetInt32("saslStart",1);cmd.SetString("mechanism","SCRAM-SHA-256");cmd.SetBinaryHex("payload",Crypto.HexEncode(start.Message));
         const opts=mongo.NewDoc();opts.SetBool("skipEmptyExchange",true);cmd.SetDoc("options",opts);cmd.SetString("$db",authDatabase);
-        const first=self.command(cmd,deadline,false);if(!first.Ok){return false;}
+        const first=self.command(transport,cmd,deadline,false);if(!first.Ok){return false;}
         const id=mongo.Find(first.Reply,"conversationId");const done=mongo.Find(first.Reply,"done");const payload=mongo.Find(first.Reply,"payload");
         if(id.Kind!="int32"||id.I<0||done.Kind!="bool"||done.B||payload.Kind!="binary"||payload.Str!="00"||payload.Hex.Len()>4096){return false;}
         const raw=Crypto.HexDecodeBytes(payload.Hex);if(!utf8.valid(raw)){return false;}
         const final=scram.BuildFinal(start,raw.AsString(),password);if(!final.Ok||Time.NowUs()>=deadline){return false;}
         const next=mongo.NewDoc();next.SetInt32("saslContinue",1);next.SetInt32("conversationId",id.I);next.SetBinaryHex("payload",Crypto.HexEncode(final.Message));next.SetString("$db",authDatabase);
-        const second=self.command(next,deadline,false);if(!second.Ok){return false;}
+        const second=self.command(transport,next,deadline,false);if(!second.Ok){return false;}
         const secondId=mongo.Find(second.Reply,"conversationId");const secondDone=mongo.Find(second.Reply,"done");const secondPayload=mongo.Find(second.Reply,"payload");
         if(secondId.Kind!="int32"||secondId.I!=id.I||secondDone.Kind!="bool"||secondPayload.Kind!="binary"||secondPayload.Str!="00"||secondPayload.Hex.Len()!=92){return false;}
         const proof=Crypto.HexDecodeBytes(secondPayload.Hex);if(!utf8.valid(proof)||!final.VerifyServerFinal(proof.AsString())){return false;}
         if(!secondDone.B){
             const last=mongo.NewDoc();last.SetInt32("saslContinue",1);last.SetInt32("conversationId",id.I);last.SetBinaryHex("payload","");last.SetString("$db",authDatabase);
-            const third=self.command(last,deadline,false);if(!third.Ok){return false;}
+            const third=self.command(transport,last,deadline,false);if(!third.Ok){return false;}
             const thirdId=mongo.Find(third.Reply,"conversationId");const thirdDone=mongo.Find(third.Reply,"done");const thirdPayload=mongo.Find(third.Reply,"payload");
             if(thirdId.Kind!="int32"||thirdId.I!=id.I||thirdDone.Kind!="bool"||!thirdDone.B||thirdPayload.Kind!="binary"||thirdPayload.Str!="00"||thirdPayload.Hex!=""){return false;}
         }
         return Time.NowUs()<deadline;
     }
-    fn Ping()->CommandResult {
-        if(!self.IsOpen()){return failed("connection_closed",false);}const cmd=mongo.NewDoc();cmd.SetInt32("ping",1);cmd.SetString("$db",self.database);return self.command(cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,false);
+    fn Authenticate(transport:TrustedWireTransport,authDatabase:string,user:string,password:string,nonce:string,deadline:int64)->bool {
+        const now=Time.NowUs();
+        if(self.attempted||self.error!=""||!validNamespace(authDatabase)||!scram.ValidCredentials(user,password)||!scram.ValidClientNonce(nonce) ){self.Close(transport);self.error="invalid_connection_options";return false;}
+        self.attempted=true;
+        if(!transport.IsOpen()){self.error="connect_failed";return false;}
+        if(deadline<=now||deadline-now>(self.timeoutMs as int64)*1000){self.Close(transport);self.error="authentication_failed";return false;}
+        if(!self.handshake(transport,deadline)||!self.authenticateScram(transport,authDatabase,user,password,nonce,deadline)){self.Close(transport);self.error="authentication_failed";return false;}
+        self.authenticated=true;return true;
+    }
+    fn Ping(transport:TrustedWireTransport)->CommandResult {
+        if((!self.authenticated||!transport.IsOpen())){return failed("connection_closed",false);}const cmd=mongo.NewDoc();cmd.SetInt32("ping",1);cmd.SetString("$db",self.database);return self.command(transport,cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,false);
     }
     fn validMutationReceipt(result:CommandResult,exactInsert:bool)->bool {
         const n=mongo.Find(result.Reply,"n");const errors=mongo.Find(result.Reply,"writeErrors");
         return !mongo.Has(result.Reply,"writeConcernError")&&(!mongo.Has(result.Reply,"writeErrors")||(errors.Kind=="array"&&errors.Children.Len()==0))&&(n.Kind=="int32"||n.Kind=="int64")&&n.I>=0&&n.I<=1&&(!exactInsert||n.I==1);
     }
-    fn InsertOne(collection:string,document:mongo.Node)->CommandResult {
-        if(!self.IsOpen()||!validNamespace(collection)||!ValidateDocument(document)){return failed("invalid_or_closed_command",false);}
+    fn InsertOne(transport:TrustedWireTransport,collection:string,document:mongo.Node)->CommandResult {
+        if((!self.authenticated||!transport.IsOpen())||!validNamespace(collection)||!ValidateDocument(document)){return failed("invalid_or_closed_command",false);}
         const cmd=mongo.NewDoc();cmd.SetString("insert",collection);const docs=mongo.NewArray();docs.PushDoc(document);cmd.SetDoc("documents",docs);cmd.SetBool("ordered",true);cmd.SetString("$db",self.database);
-        const result=self.command(cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,true);if(!result.Ok){return result;}if(!self.validMutationReceipt(result,true)){return self.abort("invalid_or_failed_mutation_receipt",true);}return result;
+        const result=self.command(transport,cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,true);if(!result.Ok){return result;}if(!self.validMutationReceipt(result,true)){return self.abort(transport,"invalid_or_failed_mutation_receipt",true);}return result;
     }
-    fn FindOne(collection:string,filter:mongo.Node)->CommandResult {
-        if(!self.IsOpen()||!validNamespace(collection)||!ValidateDocument(filter)){return failed("invalid_or_closed_command",false);}
+    fn FindOne(transport:TrustedWireTransport,collection:string,filter:mongo.Node)->CommandResult {
+        if((!self.authenticated||!transport.IsOpen())||!validNamespace(collection)||!ValidateDocument(filter)){return failed("invalid_or_closed_command",false);}
         const cmd=mongo.NewDoc();cmd.SetString("find",collection);cmd.SetDoc("filter",filter);cmd.SetInt32("limit",1);cmd.SetBool("singleBatch",true);cmd.SetString("$db",self.database);
-        const result=self.command(cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,false);if(!result.Ok){return failed(result.Error,result.UnknownOutcome);}
+        const result=self.command(transport,cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,false);if(!result.Ok){return failed(result.Error,result.UnknownOutcome);}
         const cursor=mongo.Find(result.Reply,"cursor");const id=mongo.Find(cursor,"id");const ns=mongo.Find(cursor,"ns");const batch=mongo.Find(cursor,"firstBatch");
-        if(cursor.Kind!="doc"||id.Kind!="int64"||id.I!=0||ns.Kind!="string"||ns.Str!=self.database+"."+collection||batch.Kind!="array"||batch.Children.Len()>1){return self.abort("invalid_cursor_receipt",true);}
-        if(batch.Children.Len()==1&&batch.Children.Get(0).Kind!="doc"){return self.abort("invalid_cursor_receipt",true);}return result;
+        if(cursor.Kind!="doc"||id.Kind!="int64"||id.I!=0||ns.Kind!="string"||ns.Str!=self.database+"."+collection||batch.Kind!="array"||batch.Children.Len()>1){return self.abort(transport,"invalid_cursor_receipt",true);}
+        if(batch.Children.Len()==1&&batch.Children.Get(0).Kind!="doc"){return self.abort(transport,"invalid_cursor_receipt",true);}return result;
     }
-    fn Count(collection:string,filter:mongo.Node)->CommandResult {
-        if(!self.IsOpen()||!validNamespace(collection)||!ValidateDocument(filter)){return failed("invalid_or_closed_command",false);}
-        const cmd=mongo.NewDoc();cmd.SetString("count",collection);cmd.SetDoc("query",filter);cmd.SetString("$db",self.database);const result=self.command(cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,false);
-        if(!result.Ok){return failed(result.Error,result.UnknownOutcome);}const n=mongo.Find(result.Reply,"n");if((n.Kind!="int32"&&n.Kind!="int64")||n.I<0){return self.abort("invalid_count_receipt",true);}return result;
+    fn Count(transport:TrustedWireTransport,collection:string,filter:mongo.Node)->CommandResult {
+        if((!self.authenticated||!transport.IsOpen())||!validNamespace(collection)||!ValidateDocument(filter)){return failed("invalid_or_closed_command",false);}
+        const cmd=mongo.NewDoc();cmd.SetString("count",collection);cmd.SetDoc("query",filter);cmd.SetString("$db",self.database);const result=self.command(transport,cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,false);
+        if(!result.Ok){return failed(result.Error,result.UnknownOutcome);}const n=mongo.Find(result.Reply,"n");if((n.Kind!="int32"&&n.Kind!="int64")||n.I<0){return self.abort(transport,"invalid_count_receipt",true);}return result;
     }
-    fn DeleteOne(collection:string,filter:mongo.Node)->CommandResult {
-        if(!self.IsOpen()||!validNamespace(collection)||!ValidateDocument(filter)||filter.Children.Len()==0){return failed("invalid_or_closed_command",false);}
+    fn DeleteOne(transport:TrustedWireTransport,collection:string,filter:mongo.Node)->CommandResult {
+        if((!self.authenticated||!transport.IsOpen())||!validNamespace(collection)||!ValidateDocument(filter)||filter.Children.Len()==0){return failed("invalid_or_closed_command",false);}
         const cmd=mongo.NewDoc();cmd.SetString("delete",collection);const deletes=mongo.NewArray();const spec=mongo.NewDoc();spec.SetDoc("q",filter);spec.SetInt32("limit",1);deletes.PushDoc(spec);cmd.SetDoc("deletes",deletes);cmd.SetString("$db",self.database);
-        const result=self.command(cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,true);if(!result.Ok){return result;}if(!self.validMutationReceipt(result,false)){return self.abort("invalid_or_failed_mutation_receipt",true);}return result;
+        const result=self.command(transport,cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,true);if(!result.Ok){return result;}if(!self.validMutationReceipt(result,false)){return self.abort(transport,"invalid_or_failed_mutation_receipt",true);}return result;
     }
 }
+// Explicit integration seam, only trusted adapters use this engine. One
+// engine is bound to one transport/auth policy for its lifetime by adapter.
+// It is not an authorization boundary for arbitrary custom implementations.
+pub fn NewTrustedSessionEngine(database:string,timeoutMs:int32)->TrustedSessionEngine {
+    var error="";var selected="";if(!validNamespace(database)||timeoutMs<1||timeoutMs>60000){error="invalid_connection_options";}else{selected=database;}
+    return new sessionState{database:selected,timeoutMs:timeoutMs,requestId:0,authenticated:false,attempted:false,error:error};
+}
+pub fn ValidScramAdmission(authDatabase:string,database:string,user:string,password:string,nonce:string,timeoutMs:int32)->bool {
+    return validNamespace(authDatabase)&&validNamespace(database)&&scram.ValidCredentials(user,password)&&scram.ValidClientNonce(nonce)&&timeoutMs>=1&&timeoutMs<=60000;
+}
+class localSession implements Session {
+    private readonly engine:TrustedSessionEngine;
+    private readonly transport:plainWire;
+    fn IsOpen()->bool{return self.engine.IsAuthenticated()&&self.transport.IsOpen();}
+    fn Error()->string{return self.engine.Error();}
+    fn Ping()->CommandResult{return self.engine.Ping(self.transport);}
+    fn InsertOne(collection:string,document:mongo.Node)->CommandResult{return self.engine.InsertOne(self.transport,collection,document);}
+    fn FindOne(collection:string,filter:mongo.Node)->CommandResult{return self.engine.FindOne(self.transport,collection,filter);}
+    fn Count(collection:string,filter:mongo.Node)->CommandResult{return self.engine.Count(self.transport,collection,filter);}
+    fn DeleteOne(collection:string,filter:mongo.Node)->CommandResult{return self.engine.DeleteOne(self.transport,collection,filter);}
+    fn Close(){self.engine.Close(self.transport);}
+}
 pub fn OpenLocalScram(address:string,authDatabase:string,database:string,user:string,password:string,nonce:string,timeoutMs:int32)->Session {
-    const valid=localEndpoint(address)&&validNamespace(authDatabase)&&validNamespace(database)&&scram.ValidCredentials(user,password)&&scram.ValidClientNonce(nonce)&&timeoutMs>=1&&timeoutMs<=60000;
-    var socket:int64=0;var error="invalid_connection_options";var poll=Bytes.New(16);
+    const valid=localEndpoint(address)&&ValidScramAdmission(authDatabase,database,user,password,nonce,timeoutMs);
+    var socket:int64=0;var poll=Bytes.New(16);var selected="";
     const deadline=Time.NowUs()+(timeoutMs as int64)*1000;
-    if(valid){socket=Net.TryTcpOpen(address,timeoutMs);error="connect_failed";if(socket>0){Net.TcpSetNonblocking(socket,true);var handle=socket;for i in 0..8{poll[i]=(handle%256) as int32;handle/=256;}error="";}}
-    const state=new sessionState{socket:socket,poll:poll,database:database,timeoutMs:timeoutMs,requestId:0,authenticated:false,error:error};
-    if(socket>0){if(state.handshake(deadline)&&state.authenticate(authDatabase,user,password,nonce,deadline)){state.authenticated=true;}else{state.Close();state.error="authentication_failed";}}
-    return state;
+    if(valid){selected=database;socket=Net.TryTcpOpen(address,timeoutMs);if(socket>0){Net.TcpSetNonblocking(socket,true);var handle=socket;for i in 0..8{poll[i]=(handle%256) as int32;handle/=256;}}}
+    const engine=NewTrustedSessionEngine(selected,timeoutMs);const transport=new plainWire{socket:socket,poll:poll};
+    if(valid){engine.Authenticate(transport,authDatabase,user,password,nonce,deadline);}
+    return new localSession{engine:engine,transport:transport};
 }

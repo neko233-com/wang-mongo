@@ -53,3 +53,5 @@ verified `$db` and mismatch close). Integration consumer was compile-only;
 no real MongoDB server, credentials, TLS or other-platform proof.
 
 **Prefer the checked opt-in [SCRAM client](scram/README.md)** for new trusted-loopback development. Existing root Connect is a legacy plaintext/panic-capable API with permissive BSON limitations, not a production default. New member has bounded strict BSON/OP_MSG, server proof and explicit unknown outcome, actual isolated MongoDB7.0.50 typed CRUD; no TLS or external production.
+
+Optional verified native [Mongo TLS1.3 SCRAM](scram-tls/README.md), explicit CWANG=1 external TLS archive, same strict engine as trusted-loopback SCRAM; real disposable TLS-only Mongo7.0.50 and independent trust negatives, no plaintext downgrade/remote production. Ordinary pure scram explicit Linux stock0 two independent peer modes also actual, no external archive.

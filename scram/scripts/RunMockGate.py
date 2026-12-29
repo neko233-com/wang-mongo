@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Independent local BSON/OP_MSG SCRAM synthetic peer, never external."""
 import base64, hashlib, hmac, os, pathlib, secrets, socket, struct, subprocess, tempfile, threading, time
-ROOT=pathlib.Path(__file__).resolve().parents[2]
+ROOT=pathlib.Path(__file__).resolve().parents[2] if len(pathlib.Path(__file__).resolve().parents)>2 else pathlib.Path.cwd()
 COMPILER=os.environ.get('WANG_GATE_COMPILER','wang')
 CRYPTO=pathlib.Path(os.environ.get('WANG_CRYPTO_ROOT',str(ROOT.parent/'wang/libraries/wang-crypto')))
 PIN='19bcc762daa36fda8e96c394311f5e5e4b82dc1f'
@@ -84,22 +84,30 @@ def peer(listener,mode,nonce,errors):
                 assert mode=='bad_correlation';trailing=b''
             assert trailing==b'', 'unexpected replay or follow-up'
     except BaseException as exc:errors.append(exc)
-with tempfile.TemporaryDirectory(prefix='wang-mongo-scram-mock.') as td:
-    tmp=pathlib.Path(td)
-    (tmp/'Mongo.wang').write_bytes((ROOT/'src/lib.wang').read_bytes())
-    (tmp/'Scram.wang').write_bytes(subprocess.check_output(['git','-C',str(CRYPTO),'show',f'{PIN}:scram/src/Lib.wang']))
-    (tmp/'Client.wang').write_text((ROOT/'scram/src/Lib.wang').read_text().replace('import mongo;','import "Mongo.wang" as mongo;').replace('import scram;','import "Scram.wang" as scram;'))
-    (tmp/'Main.wang').write_text((ROOT/'scram/tests/MockGate.wang').read_text().replace('import client;','import "Client.wang" as client;'))
-    subprocess.run([COMPILER,'check',str(tmp/'Main.wang'),'--ownership'],check=True,timeout=30)
-    subprocess.run([COMPILER,'build-bin',str(tmp/'Main.wang'),'--no-plugins','-o',str(tmp/'native')],check=True,timeout=60)
-    for lane,program in [('vm',[COMPILER,'run',str(tmp/'Main.wang'),'--']),('native',[str(tmp/'native/Main')])]:
-        selected=os.environ.get('WANG_MOCK_MODE')
-        assert selected is None or selected in MODES
-        for mode in (MODES if selected is None else (selected,)):
-            errors=[];nonce=secrets.token_hex(24)
-            with socket.socket() as listener:
-                listener.bind(('127.0.0.1',0));listener.listen(1);port=listener.getsockname()[1]
-                thread=threading.Thread(target=peer,args=(listener,mode,nonce,errors),daemon=True);thread.start()
-                subprocess.run(program+[f'127.0.0.1:{port}',mode,nonce],check=True,timeout=10)
-                thread.join(4);assert not thread.is_alive();assert not errors,repr(errors)
-            print(f'{lane} {mode}: PASS')
+def run_modes(lane,program):
+    selected=os.environ.get('WANG_MOCK_MODE')
+    assert selected is None or selected in MODES
+    for mode in (MODES if selected is None else (selected,)):
+        errors=[];nonce=secrets.token_hex(24)
+        with socket.socket() as listener:
+            listener.bind(('127.0.0.1',0));listener.listen(1);port=listener.getsockname()[1]
+            thread=threading.Thread(target=peer,args=(listener,mode,nonce,errors),daemon=True);thread.start()
+            subprocess.run(program+[f'127.0.0.1:{port}',mode,nonce],check=True,timeout=10)
+            thread.join(4);assert not thread.is_alive();assert not errors,repr(errors)
+        print(f'{lane} {mode}: PASS')
+existing=os.environ.get('WANG_MOCK_NATIVE')
+if existing:
+    # Existing exact static artifact (e.g. stock Linux native); no compiler,
+    # dependency discovery, host C toolchain or source rebuild in this lane.
+    run_modes('existing-native',[existing])
+else:
+    with tempfile.TemporaryDirectory(prefix='wang-mongo-scram-mock.') as td:
+        tmp=pathlib.Path(td)
+        (tmp/'Mongo.wang').write_bytes((ROOT/'src/lib.wang').read_bytes())
+        (tmp/'Scram.wang').write_bytes(subprocess.check_output(['git','-C',str(CRYPTO),'show',f'{PIN}:scram/src/Lib.wang']))
+        (tmp/'Client.wang').write_text((ROOT/'scram/src/Lib.wang').read_text().replace('import mongo;','import "Mongo.wang" as mongo;').replace('import scram;','import "Scram.wang" as scram;'))
+        (tmp/'Main.wang').write_text((ROOT/'scram/tests/MockGate.wang').read_text().replace('import client;','import "Client.wang" as client;'))
+        subprocess.run([COMPILER,'check',str(tmp/'Main.wang'),'--ownership'],check=True,timeout=30)
+        subprocess.run([COMPILER,'build-bin',str(tmp/'Main.wang'),'--no-plugins','-o',str(tmp/'native')],check=True,timeout=60)
+        for lane,program in [('vm',[COMPILER,'run',str(tmp/'Main.wang'),'--']),('native',[str(tmp/'native/Main')])]:
+            run_modes(lane,program)

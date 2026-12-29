@@ -82,3 +82,21 @@ fresh three-row v3 lock `291ff9d96f7154e60ed599c73138cde55a73cec505f33c756dc60e1
 strict6/190/23, Git transport disabled after acquisition; offline nested
 list2, VM/native2/2 each, lock unchanged. Separate from actual live local
 source and synthetic wire gates; no repeated database workload.
+
+Shared trusted transport seam: `TrustedSessionEngine` / `TrustedWireTransport`
+are explicit trusted adapter integration only, not an authorization sandbox.
+The engine borrows one fixed, already connected transport on each synchronous
+operation; adapter must retain sole ownership and never swap auth/connection
+identity. Public local/optional [verified TLS](../scram-tls/README.md) wrappers
+have private transport/engine and expose only `Session`; external casts fail.
+Adjacency after extraction: local independent peer9/9 and admission2/2 each
+Mac VM/native (transitional unset hosted compiler, **not** stock Mac0).
+Exact explicit **CWANG=0** pure Linux x64 stock in-tree ELF
+`b09141b73d48bd41649f5ef13149ab95976812e8a23b03b0806bbeae18289c6a`
+from compiler `00463a9a0f02204f36873916923f59156105b8ca357412517121f124ed9d32a3`,
+no external archives or linker; actual independent Python peer fragment and
+wrong-signature modes2/2 in cached amd64 guest on AArch64 Kiri, network-none
+loopback, 128MiB/1CPU, no compiler in guest. Image
+`sha256:b4af746def5ed229bada1118e66b1699e631168e381d6fdb8efe572ab923f42c`,
+owned guest removed. This is a nontrivial stock0 protocol fixture, not full
+platform/driver/performance signoff. Run `scripts/RunStockGate.sh` explicitly.
