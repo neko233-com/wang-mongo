@@ -75,3 +75,10 @@ Kiri Mongo only) and `WANG_GATE_COMPILER=wang python3 -B scripts/RunMockGate.py`
 from this child. `scripts/RunColdGate.sh <exact Mongo public source>` uses
 explicit root/member and exact shared crypto SCRAM member v3 lock, then
 network Git disabled and strict nested tests; no implicit floating runtime.
+
+Exact public Mongo root/member source `5b973108a05333c4e3a5d9d9cbcd09b75af23e1f`
+plus independent crypto SCRAM member `19bcc762daa36fda8e96c394311f5e5e4b82dc1f`:
+fresh three-row v3 lock `291ff9d96f7154e60ed599c73138cde55a73cec505f33c756dc60e165e626320`,
+strict6/190/23, Git transport disabled after acquisition; offline nested
+list2, VM/native2/2 each, lock unchanged. Separate from actual live local
+source and synthetic wire gates; no repeated database workload.
