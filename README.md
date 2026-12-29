@@ -22,3 +22,32 @@ Verification on Wang 1.0.9 (macOS arm64): `wang test tests -j 1 --strict` and `w
 2026-12-29: canonical Wang `const` declaration migration. Current Mac arm64
 compiler passed strict VM/native targeted suites 4/4 each. Not a new
 external-service, TLS or Linux acceptance result.
+
+## Ownership and source API migration
+
+`Node.Set*` / `Node.Push*` mutate the owning document/array and return
+`void`. The same top-level statement forms (e.g. `mongo.SetString(doc,
+"name", value)`) are retained as wrappers. This intentionally removes old
+borrowed return aliases and chaining: replace assignment/chaining of these
+setters with sequential owner calls. Example:
+
+```wang
+const doc = mongo.NewDoc();
+doc.SetString("name", "hero");
+doc.SetInt64("score", 9000000000);
+```
+
+Scalar edits do not snapshot the document. Nested insertion copies the
+supplied caller-owned acyclic tree; `Find/GetDoc/GetArray` return detached
+subtrees. Use scalar getters for access without subtree copies. Do not modify
+Node fields directly to create cycles or share mutable instances across tasks.
+This is not a bounded hostile-BSON parser; prior size/depth/network limitations
+remain. The parser owns its cursor and command encoding appends `$db` directly
+on wire without retaining references to the source tree. No other wire format
+changes.
+
+Strict package, unit consumer and existing integration consumer compile checks
+pass. Five VM and five native tests passed (including nested ownership
+isolation, exact signed BSON, actual ephemeral OP_MSG ping/insert/find,
+verified `$db` and mismatch close). Integration consumer was compile-only;
+no real MongoDB server, credentials, TLS or other-platform proof.

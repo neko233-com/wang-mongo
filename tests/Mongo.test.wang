@@ -48,6 +48,7 @@ fn mongo_mock(addr: Channel<string>, seen: Channel<string>, done: Channel<int>) 
         const length: int64 = mongo.ReadLEPub(head, 0, 4);
         const body: string = Net.TcpRecvHex(h, (length - 16) as int32);
         const req: mongo.Node = mongo.Decode(body.Substr(10, body.Len() - 10));
+        AssertEq(mongo.GetString(req,"$db"),"testdb");
         const req_id: int64 = mongo.ReadLEPub(head, 8, 4);
         const reply = mongo.NewDoc();
         const name: string = "";
@@ -162,4 +163,27 @@ fn WrongResponseIdInvalidatesConnection() {
     AssertEq(second.Error, "connection_closed");
     client.Close();
     AssertEq(finished.Receive(), 1);
+}
+
+@Test
+fn OwnedNestedInsertAndLookupAreDetached() {
+    const root=mongo.NewDoc();
+    const nested=mongo.NewDoc();
+    nested.SetString("value","original");
+    const array=mongo.NewArray();
+    array.PushDoc(nested);
+    root.SetDoc("items",array);
+    nested.Children.Get(0).Str="changed";
+    array.PushString("later");
+    const selected=mongo.GetArray(root,"items");
+    AssertEq(selected.Children.Len(),1);
+    AssertEq(mongo.GetString(selected.Children.Get(0),"value"),"original");
+    selected.Children.Get(0).Children.Get(0).Str="detached";
+    const found=mongo.Find(root,"items");
+    AssertEq(mongo.GetString(found.Children.Get(0),"value"),"original");
+    AssertEq(mongo.Encode(root),mongo.Encode(mongo.Decode(mongo.Encode(root))));
+    const scalars=mongo.NewArray();
+    scalars.PushNull();
+    mongo.PushNull(scalars);
+    AssertEq(scalars.Children.Len(),2);
 }

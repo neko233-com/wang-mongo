@@ -10,6 +10,81 @@ pub class Node {
     B: bool;
     Hex: string;
     Children: List<Node>;
+
+    pub fn SetString(key: string, v: string) -> void {
+        const n = Child("string", key); n.Str = v; self.Children.Push(n);
+    }
+
+    pub fn SetInt32(key: string, v: int64) -> void {
+        const n = Child("int32", key); n.I = v; self.Children.Push(n);
+    }
+
+    pub fn SetInt64(key: string, v: int64) -> void {
+        const n = Child("int64", key); n.I = v; self.Children.Push(n);
+    }
+
+    pub fn SetDouble(key: string, v: float64) -> void {
+        const n = Child("double", key); n.F = v; self.Children.Push(n);
+    }
+
+    pub fn SetBool(key: string, v: bool) -> void {
+        const n = Child("bool", key); n.B = v; self.Children.Push(n);
+    }
+
+    pub fn SetNull(key: string) -> void {
+        const n = Child("null", key); self.Children.Push(n);
+    }
+
+    pub fn SetBinaryHex(key: string, data_hex: string) -> void {
+        const n = Child("binary", key); n.Hex = data_hex.ToLower(); self.Children.Push(n);
+    }
+
+    pub fn SetOid(key: string, oid_hex: string) -> void {
+        const n = Child("oid", key); n.Hex = oid_hex.ToLower(); self.Children.Push(n);
+    }
+
+    pub fn SetDate(key: string, ms: int64) -> void {
+        const n = Child("date", key); n.I = ms; self.Children.Push(n);
+    }
+
+    pub fn SetDoc(key: string, sub: Node) -> void {
+        const n = CopyNode(sub);
+        n.Key = key;
+        n.Kind = "doc";
+        if (sub.Kind == "array") { n.Kind = "array"; }
+        self.Children.Push(n);
+    }
+
+    pub fn PushDoc(sub: Node) -> void {
+        const n = CopyNode(sub);
+        n.Kind = "doc";
+        n.Key = ToString(self.Children.Len());
+        self.Children.Push(n);
+    }
+
+    pub fn PushString(v: string) -> void {
+        const n = Child("string", ""); n.Key = ToString(self.Children.Len()); n.Str = v; self.Children.Push(n);
+    }
+
+    pub fn PushInt32(v: int64) -> void {
+        const n = Child("int32", ""); n.Key = ToString(self.Children.Len()); n.I = v; self.Children.Push(n);
+    }
+
+    pub fn PushInt64(v: int64) -> void {
+        const n = Child("int64", ""); n.Key = ToString(self.Children.Len()); n.I = v; self.Children.Push(n);
+    }
+
+    pub fn PushBool(v: bool) -> void {
+        const n = Child("bool", ""); n.Key = ToString(self.Children.Len()); n.B = v; self.Children.Push(n);
+    }
+
+    pub fn PushDouble(v: float64) -> void {
+        const n = Child("double", ""); n.Key = ToString(self.Children.Len()); n.F = v; self.Children.Push(n);
+    }
+
+    pub fn PushNull() -> void {
+        const n = Child("null", ""); n.Key = ToString(self.Children.Len()); self.Children.Push(n);
+    }
 }
 
 fn Nodes() -> List<Node> { return List.New(); }
@@ -26,91 +101,110 @@ fn Child(kind: string, key: string) -> Node {
     return new Node { Kind: kind, Key: key, Str: "", I: 0, F: 0.0, B: false, Hex: "", Children: Nodes() };
 }
 
-pub fn SetString(d: Node, key: string, v: string) -> Node {
-    const n = Child("string", key); n.Str = v; d.Children.Push(n); return d;
+pub fn SetString(d: Node, key: string, v: string) -> void {
+    d.SetString(key, v);
 }
-pub fn SetInt32(d: Node, key: string, v: int64) -> Node {
-    const n = Child("int32", key); n.I = v; d.Children.Push(n); return d;
+pub fn SetInt32(d: Node, key: string, v: int64) -> void {
+    d.SetInt32(key, v);
 }
-pub fn SetInt64(d: Node, key: string, v: int64) -> Node {
-    const n = Child("int64", key); n.I = v; d.Children.Push(n); return d;
+pub fn SetInt64(d: Node, key: string, v: int64) -> void {
+    d.SetInt64(key, v);
 }
-pub fn SetDouble(d: Node, key: string, v: float64) -> Node {
-    const n = Child("double", key); n.F = v; d.Children.Push(n); return d;
+pub fn SetDouble(d: Node, key: string, v: float64) -> void {
+    d.SetDouble(key, v);
 }
-pub fn SetBool(d: Node, key: string, v: bool) -> Node {
-    const n = Child("bool", key); n.B = v; d.Children.Push(n); return d;
+pub fn SetBool(d: Node, key: string, v: bool) -> void {
+    d.SetBool(key, v);
 }
-pub fn SetNull(d: Node, key: string) -> Node {
-    const n = Child("null", key); d.Children.Push(n); return d;
+pub fn SetNull(d: Node, key: string) -> void {
+    d.SetNull(key);
 }
-pub fn SetBinaryHex(d: Node, key: string, data_hex: string) -> Node {
-    const n = Child("binary", key); n.Hex = data_hex.ToLower(); d.Children.Push(n); return d;
+pub fn SetBinaryHex(d: Node, key: string, data_hex: string) -> void {
+    d.SetBinaryHex(key, data_hex);
 }
-pub fn SetOid(d: Node, key: string, oid_hex: string) -> Node {
-    const n = Child("oid", key); n.Hex = oid_hex.ToLower(); d.Children.Push(n); return d;
+pub fn SetOid(d: Node, key: string, oid_hex: string) -> void {
+    d.SetOid(key, oid_hex);
 }
-pub fn SetDate(d: Node, key: string, ms: int64) -> Node {
-    const n = Child("date", key); n.I = ms; d.Children.Push(n); return d;
+pub fn SetDate(d: Node, key: string, ms: int64) -> void {
+    d.SetDate(key, ms);
 }
-pub fn SetDoc(d: Node, key: string, sub: Node) -> Node {
-    var n = Child("doc", key);
-    if (sub.Kind == "array") { n = Child("array", key); }
-    var i: int64 = 0;
-    while (i < sub.Children.Len()) { n.Children.Push(sub.Children.Get(i as int32)); i += 1; }
-    d.Children.Push(n); return d;
+pub fn SetDoc(d: Node, key: string, sub: Node) -> void {
+    d.SetDoc(key, sub);
 }
-pub fn PushDoc(a: Node, sub: Node) -> Node {
-    const n = Child("doc", ""); n.Key = ToString(a.Children.Len());
-    var i: int64 = 0;
-    while (i < sub.Children.Len()) { n.Children.Push(sub.Children.Get(i as int32)); i += 1; }
-    a.Children.Push(n); return n;
+pub fn PushDoc(a: Node, sub: Node) -> void {
+    a.PushDoc(sub);
 }
-pub fn PushString(a: Node, v: string) -> Node {
-    const n = Child("string", ""); n.Key = ToString(a.Children.Len()); n.Str = v; a.Children.Push(n); return n;
+pub fn PushString(a: Node, v: string) -> void {
+    a.PushString(v);
 }
-pub fn PushInt32(a: Node, v: int64) -> Node {
-    const n = Child("int32", ""); n.Key = ToString(a.Children.Len()); n.I = v; a.Children.Push(n); return n;
+pub fn PushInt32(a: Node, v: int64) -> void {
+    a.PushInt32(v);
 }
-pub fn PushInt64(a: Node, v: int64) -> Node {
-    const n = Child("int64", ""); n.Key = ToString(a.Children.Len()); n.I = v; a.Children.Push(n); return n;
+pub fn PushInt64(a: Node, v: int64) -> void {
+    a.PushInt64(v);
 }
-pub fn PushBool(a: Node, v: bool) -> Node {
-    const n = Child("bool", ""); n.Key = ToString(a.Children.Len()); n.B = v; a.Children.Push(n); return n;
+pub fn PushBool(a: Node, v: bool) -> void {
+    a.PushBool(v);
 }
-pub fn PushDouble(a: Node, v: float64) -> Node {
-    const n = Child("double", ""); n.Key = ToString(a.Children.Len()); n.F = v; a.Children.Push(n); return n;
+pub fn PushDouble(a: Node, v: float64) -> void {
+    a.PushDouble(v);
 }
-pub fn PushNull(a: Node) -> Node {
-    const n = Child("null", ""); n.Key = ToString(a.Children.Len()); a.Children.Push(n); return n;
+pub fn PushNull(a: Node) -> void {
+    a.PushNull();
 }
 
-pub fn Find(d: Node, key: string) -> Node {
-    var i: int64 = 0;
-    while (i < d.Children.Len()) {
-        const n = d.Children.Get(i as int32);
-        if (n.Key == key) { return n; }
-        i += 1;
-    }
-    return Child("missing", key);
+// Exact independently owned snapshot for nested insertion and public lookup.
+// Scalar reads below use indexes and never copy the referenced subtree.
+fn CopyNode(source: Node) -> Node {
+    const children: List<Node> = List.New();
+    for i in 0..source.Children.Len() { children.Push(CopyNode(source.Children.Get(i))); }
+    return new Node { Kind:source.Kind, Key:source.Key, Str:source.Str, I:source.I, F:source.F, B:source.B, Hex:source.Hex, Children:children };
 }
-pub fn Has(d: Node, key: string) -> bool { return Find(d, key).Kind != "missing"; }
-pub fn GetString(d: Node, key: string) -> string { const n = Find(d, key); if (n.Kind == "string") { return n.Str; } return ""; }
+fn FindIndex(d: Node, key: string) -> int32 {
+    for i in 0..d.Children.Len() { if (d.Children.Get(i).Key == key) { return i; } }
+    return -1;
+}
+pub fn Find(d: Node, key: string) -> Node {
+    const index=FindIndex(d,key);
+    if (index<0) { return Child("missing",key); }
+    return CopyNode(d.Children.Get(index));
+}
+pub fn Has(d: Node, key: string) -> bool { return FindIndex(d,key)>=0; }
+pub fn GetString(d: Node, key: string) -> string {
+    const index=FindIndex(d,key);
+    if (index>=0 && d.Children.Get(index).Kind=="string") { return d.Children.Get(index).Str; }
+    return "";
+}
 pub fn GetInt(d: Node, key: string) -> int64 {
-    const n = Find(d, key);
+    const index=FindIndex(d,key);
+    if (index<0) { return 0; }
+    const n=d.Children.Get(index);
     if (n.Kind == "int32" || n.Kind == "int64" || n.Kind == "date") { return n.I; }
     if (n.Kind == "double") { return n.F as int64; }
     return 0;
 }
 pub fn GetDouble(d: Node, key: string) -> float64 {
-    const n = Find(d, key);
-    if (n.Kind == "double") { return n.F; }
-    if (n.Kind == "int32" || n.Kind == "int64") { return n.I as float64; }
+    const index=FindIndex(d,key);
+    if (index<0) { return 0.0; }
+    const n=d.Children.Get(index);
+    if (n.Kind=="double") { return n.F; }
+    if (n.Kind=="int32" || n.Kind=="int64") { return n.I as float64; }
     return 0.0;
 }
-pub fn GetBool(d: Node, key: string) -> bool { const n = Find(d, key); if (n.Kind == "bool") { return n.B; } return false; }
-pub fn GetDoc(d: Node, key: string) -> Node { const n = Find(d, key); if (n.Kind == "doc") { return n; } return NewDoc(); }
-pub fn GetArray(d: Node, key: string) -> Node { const n = Find(d, key); if (n.Kind == "array") { return n; } return NewArray(); }
+pub fn GetBool(d: Node, key: string) -> bool {
+    const index=FindIndex(d,key);
+    return index>=0 && d.Children.Get(index).Kind=="bool" && d.Children.Get(index).B;
+}
+pub fn GetDoc(d: Node, key: string) -> Node {
+    const index=FindIndex(d,key);
+    if (index>=0 && d.Children.Get(index).Kind=="doc") { return CopyNode(d.Children.Get(index)); }
+    return NewDoc();
+}
+pub fn GetArray(d: Node, key: string) -> Node {
+    const index=FindIndex(d,key);
+    if (index>=0 && d.Children.Get(index).Kind=="array") { return CopyNode(d.Children.Get(index)); }
+    return NewArray();
+}
 
 // ---- BSON codec ----
 
@@ -177,7 +271,7 @@ fn TypeCode(kind: string) -> string {
 
 fn CStringHex(text: string) -> string { return Crypto.HexEncode(text) + "00"; }
 
-fn EncodeNode(d: Node) -> string {
+fn EncodeNodeWithDatabase(d: Node, appendDatabase: bool, database: string) -> string {
     var body: string = "";
     var i: int64 = 0;
     while (i < d.Children.Len()) {
@@ -191,9 +285,9 @@ fn EncodeNode(d: Node) -> string {
             const text_hex: string = Crypto.HexEncode(n.Str);
             body += LeHex(text_hex.Len() / 2 + 1, 4) + text_hex + "00";
         } else if (n.Kind == "doc") {
-            body += EncodeNode(n);
+            body += EncodeNodeWithDatabase(n,false,"");
         } else if (n.Kind == "array") {
-            body += EncodeNode(n);
+            body += EncodeNodeWithDatabase(n,false,"");
         } else if (n.Kind == "binary") {
             body += LeHex(n.Hex.Len() / 2, 4) + "00" + n.Hex;
         } else if (n.Kind == "oid") {
@@ -209,111 +303,115 @@ fn EncodeNode(d: Node) -> string {
         }
         i += 1;
     }
+    if (appendDatabase) {
+        const text = Crypto.HexEncode(database);
+        body += "02" + CStringHex("$db") + LeHex(text.Len()/2+1,4) + text + "00";
+    }
     const total: int64 = 4 + body.Len() / 2 + 1;
     return LeHex(total, 4) + body + "00";
 }
 
-pub fn Encode(d: Node) -> string { return EncodeNode(d); }
+pub fn Encode(d: Node) -> string { return EncodeNodeWithDatabase(d,false,""); }
 pub fn LeHexPub(v: int64, width: int64) -> string { return LeHex(v, width); }
 pub fn ReadLEPub(hex: string, pos: int64, width: int64) -> int64 { return ReadLE(hex, pos, width); }
 
 class Parser {
     Hex: string;
     Pos: int64;
-}
 
-fn ParseCString(p: Parser) -> string {
-    var hex: string = "";
-    while (p.Pos + 2 <= p.Hex.Len()) {
-        const b: string = p.Hex.Substr(p.Pos as int32, 2);
-        p.Pos += 2;
-        if (b == "00") { break; }
-        hex += b;
+    fn ParseCString() -> string {
+        var hex: string = "";
+        while (self.Pos + 2 <= self.Hex.Len()) {
+            const b: string = self.Hex.Substr(self.Pos as int32, 2);
+            self.Pos += 2;
+            if (b == "00") { break; }
+            hex += b;
+        }
+        return Crypto.HexDecode(hex);
     }
-    return Crypto.HexDecode(hex);
-}
 
-fn ParseNode(p: Parser, kind: string, key: string) -> Node {
-    const n = Child(kind, key);
-    if (kind == "double") {
-        n.F = Math.Float64FromBits((ReadLE(p.Hex, p.Pos, 8)) as uint64);
-        p.Pos += 16;
-    } else if (kind == "string") {
-        const len: int64 = ReadLE(p.Hex, p.Pos, 4);
-        p.Pos += 8;
-        var payload: int64 = len - 1;
-        if (payload < 0) { payload = 0; }
-        n.Str = Crypto.HexDecode(p.Hex.Substr(p.Pos as int32, (payload * 2) as int32));
-        p.Pos += len * 2;
-    } else if (kind == "doc" || kind == "array") {
-        const sub: Node = ParseDocAt(p);
-        n.Children = sub.Children;
-    } else if (kind == "binary") {
-        const len: int64 = ReadLE(p.Hex, p.Pos, 4);
-        p.Pos += 8;
-        const subtype: string = p.Hex.Substr(p.Pos as int32, 2);
-        p.Pos += 2;
-        n.Hex = p.Hex.Substr(p.Pos as int32, (len * 2) as int32).ToLower();
-        n.Str = subtype;
-        p.Pos += len * 2;
-    } else if (kind == "oid") {
-        n.Hex = p.Hex.Substr(p.Pos as int32, 24).ToLower();
-        p.Pos += 24;
-    } else if (kind == "bool") {
-        const b: string = p.Hex.Substr(p.Pos as int32, 2);
-        p.Pos += 2;
-        n.B = b != "00";
-    } else if (kind == "date" || kind == "int64") {
-        n.I = ReadLE(p.Hex, p.Pos, 8);
-        p.Pos += 16;
-    } else if (kind == "int32") {
-        n.I = ReadLE(p.Hex, p.Pos, 4);
-        if (n.I >= 2147483648) { n.I -= 4294967296; }
-        p.Pos += 8;
-    } else if (kind == "null") {
-        n.Kind = "null";
-    } else {
-        // Unknown/unsupported BSON type: retain null marker.
-        n.Kind = "unsupported";
+    fn ParseNode(kind: string, key: string) -> Node {
+        const n = Child(kind, key);
+        if (kind == "double") {
+            n.F = Math.Float64FromBits((ReadLE(self.Hex, self.Pos, 8)) as uint64);
+            self.Pos += 16;
+        } else if (kind == "string") {
+            const len: int64 = ReadLE(self.Hex, self.Pos, 4);
+            self.Pos += 8;
+            var payload: int64 = len - 1;
+            if (payload < 0) { payload = 0; }
+            n.Str = Crypto.HexDecode(self.Hex.Substr(self.Pos as int32, (payload * 2) as int32));
+            self.Pos += len * 2;
+        } else if (kind == "doc" || kind == "array") {
+            const sub: Node = self.ParseDocAt();
+            n.Children = sub.Children;
+        } else if (kind == "binary") {
+            const len: int64 = ReadLE(self.Hex, self.Pos, 4);
+            self.Pos += 8;
+            const subtype: string = self.Hex.Substr(self.Pos as int32, 2);
+            self.Pos += 2;
+            n.Hex = self.Hex.Substr(self.Pos as int32, (len * 2) as int32).ToLower();
+            n.Str = subtype;
+            self.Pos += len * 2;
+        } else if (kind == "oid") {
+            n.Hex = self.Hex.Substr(self.Pos as int32, 24).ToLower();
+            self.Pos += 24;
+        } else if (kind == "bool") {
+            const b: string = self.Hex.Substr(self.Pos as int32, 2);
+            self.Pos += 2;
+            n.B = b != "00";
+        } else if (kind == "date" || kind == "int64") {
+            n.I = ReadLE(self.Hex, self.Pos, 8);
+            self.Pos += 16;
+        } else if (kind == "int32") {
+            n.I = ReadLE(self.Hex, self.Pos, 4);
+            if (n.I >= 2147483648) { n.I -= 4294967296; }
+            self.Pos += 8;
+        } else if (kind == "null") {
+            n.Kind = "null";
+        } else {
+            // Unknown/unsupported BSON type: retain null marker.
+            n.Kind = "unsupported";
+        }
+        return n;
     }
-    return n;
-}
 
-fn ParseDocAt(p: Parser) -> Node {
-    const root = NewDoc();
-    const start: int64 = p.Pos;
-    const total: int64 = ReadLE(p.Hex, p.Pos, 4);
-    p.Pos += 8;
-    const end: int64 = start + total * 2;
-    while (p.Pos + 2 <= p.Hex.Len() && p.Pos < end - 2) {
-        const code: string = p.Hex.Substr(p.Pos as int32, 2);
-        p.Pos += 2;
-        if (code == "00") { break; }
-        const key: string = ParseCString(p);
-        var kind: string = "unsupported";
-        if (code == "01") { kind = "double"; }
-        else if (code == "02") { kind = "string"; }
-        else if (code == "03") { kind = "doc"; }
-        else if (code == "04") { kind = "array"; }
-        else if (code == "05") { kind = "binary"; }
-        else if (code == "07") { kind = "oid"; }
-        else if (code == "08") { kind = "bool"; }
-        else if (code == "09") { kind = "date"; }
-        else if (code == "0a") { kind = "null"; }
-        else if (code == "10") { kind = "int32"; }
-        else if (code == "12") { kind = "int64"; }
-        // Skip unsupported BSON values conservatively.
-        if (kind == "unsupported") { break; }
-        const node = ParseNode(p, kind, key);
-        root.Children.Push(node);
+    fn ParseDocAt() -> Node {
+        const root = NewDoc();
+        const start: int64 = self.Pos;
+        const total: int64 = ReadLE(self.Hex, self.Pos, 4);
+        self.Pos += 8;
+        const end: int64 = start + total * 2;
+        while (self.Pos + 2 <= self.Hex.Len() && self.Pos < end - 2) {
+            const code: string = self.Hex.Substr(self.Pos as int32, 2);
+            self.Pos += 2;
+            if (code == "00") { break; }
+            const key: string = self.ParseCString();
+            var kind: string = "unsupported";
+            if (code == "01") { kind = "double"; }
+            else if (code == "02") { kind = "string"; }
+            else if (code == "03") { kind = "doc"; }
+            else if (code == "04") { kind = "array"; }
+            else if (code == "05") { kind = "binary"; }
+            else if (code == "07") { kind = "oid"; }
+            else if (code == "08") { kind = "bool"; }
+            else if (code == "09") { kind = "date"; }
+            else if (code == "0a") { kind = "null"; }
+            else if (code == "10") { kind = "int32"; }
+            else if (code == "12") { kind = "int64"; }
+            // Skip unsupported BSON values conservatively.
+            if (kind == "unsupported") { break; }
+            const node = self.ParseNode(kind, key);
+            root.Children.Push(node);
+        }
+        self.Pos = end;
+        return root;
     }
-    p.Pos = end;
-    return root;
 }
 
 pub fn Decode(hex: string) -> Node {
     const p = new Parser { Hex: hex.ToLower(), Pos: 0 };
-    return ParseDocAt(p);
+    return p.ParseDocAt();
 }
 
 // ---- OP_MSG client ----
@@ -359,11 +457,7 @@ pub class Client {
 
     fn Command(cmd: Node) -> CommandResult {
         if (!self.connected) { return new CommandResult { Ok: false, Reply: NewDoc(), Error: "connection_closed", RequestId: 0 }; }
-        const d = NewDoc();
-        var i: int64 = 0;
-        while (i < cmd.Children.Len()) { d.Children.Push(cmd.Children.Get(i as int32)); i += 1; }
-        SetString(d, "$db", self.database);
-        const bson: string = Encode(d);
+        const bson: string = EncodeNodeWithDatabase(cmd,true,self.database);
         if (self.request_id >= 2147483647) { self.request_id = 0; }
         self.request_id += 1;
         const body_len: int64 = 4 + 1 + bson.Len() / 2;
