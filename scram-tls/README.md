@@ -34,10 +34,10 @@ explicit Close, no arbitrary commands, transactions, pooling or HA claim.
 Application v3 lock must pin all three Mongo root/member rows to one exact
 reviewed public commit and the `wang-crypto/scram` member to
 `19bcc762daa36fda8e96c394311f5e5e4b82dc1f`; see `scripts/RunNativeGate.sh`.
-Explicit `CWANG=1` is required for the external native TLS archive;
+**Final official target is `CWANG=0` with compiler-shipped verified native TLS providers, no user archive or toolchain.** Current external-archive gate is transitional only: explicit `CWANG=1` is required for that current gate;
 `WANG_TLS_STATIC_ARCHIVE` and `WANG_TLS_UNWIND_ARCHIVE` are reviewed and
 explicit. Target native Linux x64 musl only. No implicit fallback to hosted
-or system-installed C libraries. Ordinary pure packages stay independent.
+or system-installed C libraries. Ordinary pure packages stay independent. This transitional gate does not meet final official TLS stock0 acceptance.
 Current verified compiler explicit `CWANG=0` rejects this TLS external
 adapter before output (`wang_tls_raw_config`, requires CWANG=1). Do not claim
 that unset CWANG already means stock0 on the transitional compiler, or Mac/

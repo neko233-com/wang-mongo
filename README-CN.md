@@ -35,4 +35,4 @@ Node.Set* / Node.Push* 由所有者修改文档／数组并返回 void；原有�
 
 新受信任本机开发优先使用 [有界 SCRAM 客户端](scram/README-CN.md)。根库 Connect 为旧明文、可能 panic、宽松 BSON 的兼容接口，不是生产默认；新子包已实测独立 MongoDB7.0.50，但无 TLS 或生产远程保证。
 
-可选 [TLS1.3 SCRAM](scram-tls/README-CN.md)，显式 CWANG=1 外部库，强制验证后才发送 Mongo 协议。受信任本机纯协议显式 Linux stock0 两个独立对端模式实测，无外部库。
+可选 [TLS1.3 SCRAM](scram-tls/README-CN.md)，现有过渡验证显式 CWANG=1 外部库，最终官方能力必须内置 stock0；强制验证后才发送 Mongo 协议。受信任本机纯协议显式 Linux stock0 两个独立对端模式实测，无外部库。
