@@ -4,7 +4,7 @@ Optional **verified TLS1.3** bounded standalone MongoDB client. Uses the same
 strict BSON/OP_MSG/SCRAM engine as `scram`, with a private verified TLS raw
 transport. TLS is established before any Mongo hello or SCRAM bytes; no
 plaintext prelude, credentials before trust, fallback, replay or DNS lookup.
-Normal root/local users do not import TLS or require the external archive.
+Normal root/local users do not import TLS; the optional official bundled provider needs no external archive.
 
 ```wang
 import mongo;
@@ -34,14 +34,7 @@ explicit Close, no arbitrary commands, transactions, pooling or HA claim.
 Application v3 lock must pin all three Mongo root/member rows to one exact
 reviewed public commit and the `wang-crypto/scram` member to
 `19bcc762daa36fda8e96c394311f5e5e4b82dc1f`; see `scripts/RunNativeGate.sh`.
-**Final official target is `CWANG=0` with compiler-shipped verified native TLS providers, no user archive or toolchain.** Current external-archive gate is transitional only: explicit `CWANG=1` is required for that current gate;
-`WANG_TLS_STATIC_ARCHIVE` and `WANG_TLS_UNWIND_ARCHIVE` are reviewed and
-explicit. Target native Linux x64 musl only. No implicit fallback to hosted
-or system-installed C libraries. Ordinary pure packages stay independent. This transitional gate does not meet final official TLS stock0 acceptance.
-Current verified compiler explicit `CWANG=0` rejects this TLS external
-adapter before output (`wang_tls_raw_config`, requires CWANG=1). Do not claim
-that unset CWANG already means stock0 on the transitional compiler, or Mac/
-Windows/VM/WBC TLS support.
+**Current official bundled-provider acceptance is explicit `CWANG=0` native Linux amd64 musl** with the reviewed compiler SHA256 `afc6a807544132929773d7fa833d85f7eeda60d5c6c9f2a47e264657f1d12e8b`. No supplied TLS/unwind archives, C compiler, linker, SDK or hosted fallback. External Git is allowed for immutable dependency acquisition and source custody; clean Git-only PATH is verified. Ordinary pure packages stay independent. Earlier separately supplied archive1 build below is transitional historical evidence only. No other native target/VM/WBC actual TLS support.
 
 ## Exact scoped actual evidence
 
@@ -65,9 +58,7 @@ field/private concrete secure type/cast rejected. Adjacent local protocol
 synthetic9/9 and admission2/2 each Mac VM/native after engine sharing.
 No real remote/user DB, TLS client identity, or broad production claim.
 
-Reproduce `CWANG=1 WANG_GATE_COMPILER=wang WANG_TLS_STATIC_ARCHIVE=<exact>
-bash scripts/RunNativeGate.sh local|<reviewed-public-pin>` from child. Only
-cached synthetic service and peer, no existing user DB. Set
+Current reproducer: `CWANG=0 WANG_GATE_COMPILER=wang bash scripts/RunNativeGate.sh <reviewed-public-pin>` from child. Only cached synthetic service and peer, no existing user DB; exact public graph only, no local import rewrite or supplied archive. Set
 `WANG_GATE_COMPILE_ONLY=1` to stop after isolated exact cold/link proof.
 
 Exact public Mongo source `a96a184984584ff4c66c4bf2104f325b2c02ffa5`
@@ -77,3 +68,31 @@ Git transport disabled after acquisition; strict8/234/30 and explicit
 CWANG=1 native static link pass, lock unchanged. Cold ELF SHA256
 `445dfb94a49dde0d79b86c788862859483c26196a6153514207d75448ce120d2`.
 Actual local-source TLS database proof is separate above; no repeated DB.
+
+## Current actual official bundled stock0 acceptance
+
+Exact reviewed Mongo root/scram/scram-tls snapshot
+`f3c118293dca00d7353b7d5dc23171f884836dc9`, shared crypto SCRAM
+`19bcc762daa36fda8e96c394311f5e5e4b82dc1f`. Fresh four-row application v3
+lock `ccef685ea2c0e9b2b502ae0b7b83a3d5641db41de308da939ec4dbbcbd1eb32d`
+unchanged; isolated HOME, Git-only PATH and Git network disabled after lock,
+explicit CWANG=0 strict ownership8/234/30. Statically linked native Linux
+amd64 target ELF `bc4908e3932d46b0409c0e7e37561f7b9f1b35380dc3e61d03299fab195d05ca`,
+compiler `afc6a807544132929773d7fa833d85f7eeda60d5c6c9f2a47e264657f1d12e8b`.
+No user archive or C compiler/linker/SDK input.
+
+Actual cached TLS-only Mongo7.0.50 ARM64 exact image
+`sha256:b5d18c6fcded811c1879d09fd6d0b037d344627d48a96afedc8bbff26cd8ede1`
+(512MiB/1CPU) matching AArch64 Kiri host and Linux amd64 target guest
+(128MiB/1CPU), server network-none, shared private loopback namespace, no
+host port. Independent Go peer two ClientHello-only wrong CA/name trust
+refusals, no completed handshake or plaintext; actual server TLS1.3
+SCRAM wrong trust/auth/absent-user failures, exact signed widths/UTF8/raw
+binary/null/empty typed CRUD and duplicate/unknown fail-close; independent
+TLS mongosh exact one row and no remove/duplicate residue, owned cleanup.
+This is current installed native actual, not a physical x64 speed result,
+remote/user DB, mTLS, HA, transaction, production or other-platform claim.
+The prior archive1 evidence remains historical only. The script rejects
+unset/1/external archive before work; `WANG_GATE_COMPILE_ONLY=1` for no
+service. Go/OpenSSL/Python/Docker are verifier tools, not user runtime
+dependencies.

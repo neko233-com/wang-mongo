@@ -1,6 +1,6 @@
 # wang-mongo-scram-tls
 
-Read [.agents/skills/wang-mongo-scram-tls/SKILL.md](.agents/skills/wang-mongo-scram-tls/SKILL.md). Keep explicit CWANG=1 external archive opt-in and verified TLS before any Mongo bytes, shared bounded engine, private transport, no fallback/replay or secret logs. Only disposable test services.
+Read [.agents/skills/wang-mongo-scram-tls/SKILL.md](.agents/skills/wang-mongo-scram-tls/SKILL.md). Keep explicit CWANG=0 compiler-shipped bundled provider (native Linux amd64 musl), no external TLS/unwind archive or user C toolchain, and verified TLS before any Mongo bytes, shared bounded engine, private transport, no fallback/replay or secret logs. Only disposable test services.
 
 <!-- wang-cwang-policy:v2 -->
 ## Native dependency policy
