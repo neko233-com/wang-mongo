@@ -69,3 +69,11 @@ Reproduce `CWANG=1 WANG_GATE_COMPILER=wang WANG_TLS_STATIC_ARCHIVE=<exact>
 bash scripts/RunNativeGate.sh local|<reviewed-public-pin>` from child. Only
 cached synthetic service and peer, no existing user DB. Set
 `WANG_GATE_COMPILE_ONLY=1` to stop after isolated exact cold/link proof.
+
+Exact public Mongo source `a96a184984584ff4c66c4bf2104f325b2c02ffa5`
+(root/scram/scram-tls) plus crypto member `19bcc762daa36fda8e96c394311f5e5e4b82dc1f`,
+fresh four-row v3 lock `cf4ce2ced28d88db100cb4846f3446946f6bc291bb4ea5c889a7ed7f449901c4`.
+Git transport disabled after acquisition; strict8/234/30 and explicit
+CWANG=1 native static link pass, lock unchanged. Cold ELF SHA256
+`445dfb94a49dde0d79b86c788862859483c26196a6153514207d75448ce120d2`.
+Actual local-source TLS database proof is separate above; no repeated DB.
