@@ -9,8 +9,8 @@ description: "Use BSON tree ownership and bounded local MongoDB OP_MSG client he
 Use the exact package API, not a guessed standard-library equivalent.
 
 - Package: `wang-mongo`, manifest version `0.1.0`, entry `src/lib.wang`.
-- Source revision: `5b973108a05333c4e3a5d9d9cbcd09b75af23e1f` (reviewed source, not a release tag).
-- Catalog source evidence: `5b973108a05333c4e3a5d9d9cbcd09b75af23e1f` (historical proof may differ from the source revision).
+- Source revision: `9653d51a804f4c5dcebc079afb720de3eb88b445` (reviewed source, not a release tag).
+- Catalog source evidence: `a96a184984584ff4c66c4bf2104f325b2c02ffa5` (historical proof may differ from the source revision).
 - Declared dependency aliases: none. Preserve a checked lock and the configured shared cache.
 - Read `wang.toml`, `src/lib.wang`, and `README.md` before implementing a consumer; exact signatures and limitations live there. Relative imports are case-sensitive.
 - For a new consumer, the named-ref descriptor is `mongo = { git = "https://github.com/neko233-com/wang-mongo", branch = "main" }` under `[dependencies]`. Verify the resolved commit against the source you reviewed and retain its exact lock. Import with `import mongo;`. Do not silently update an existing lock.
@@ -22,10 +22,11 @@ Use the exact package API, not a guessed standard-library equivalent.
 - Set*/Push* return void and mutate owner; no chaining. Nested insertion and owned Find/GetDoc/GetArray snapshot only at ownership boundary.
 - Check command result and close connection on protocol failure; use synthetic local OP_MSG fixtures.
 - Prefer optional scram child (scram/.agents/skills/wang-mongo-scram/SKILL.md) OpenLocalScram, recoverable operation-only Ping/InsertOne/FindOne/Count/DeleteOne/Close, strict BSON/OP_MSG, explicit unknown/no replay, exact shared crypto SCRAM member. Actual isolated Mongo7.0.50 ARM64 cached DB on matching aarch64 Kiri and Mac VM/native, independent mongosh exact two rows; synthetic peer9/9 each. Trusted loopback only; no TLS.
+- Optional scram-tls member (scram-tls/.agents/skills/wang-mongo-scram-tls/SKILL.md) reuses one bounded private transport/engine; exact mandatory verified TLS1.3 before hello/SCRAM and no fallback; explicit CWANG=1 external reviewed archive native Linux amd64 guest only. Actual disposable TLS-only Mongo7.0.50 ARM64 Kiri + independent Go trust refusal2 and TLS mongosh exact one record; four-row cold strict/native link separate. Pure local explicit Linux stock CWANG=0 actual independent Python fragment/wrong proof2/2 no archive; unset Mac transitional hosted, not stock0.
 
 ## Boundaries
 
-- Root legacy plaintext/panic-capable permissive BSON is not production default; new optional strict bounded SCRAM subset supports trusted loopback only, no TLS, live external, cursor/multithread/HA or general BSON/driver claim.
+- Root legacy plaintext/panic-capable permissive BSON is not production default; optional strict SCRAM subset supports trusted loopback or separate mandatory verified TLS1.3 native adapter only. No live external, cursor/multithread/HA or general BSON driver production claim.
 
 ## Local validation
 
