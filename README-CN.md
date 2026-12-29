@@ -17,3 +17,6 @@
 - 仅可信隔离环境的明文协议子集。尚未全面防御畸形嵌套 BSON、网络异常、超大编码和未知 flags/section；TLS、认证和实际服务互操作未验收。
 
 Wang 1.0.9（macOS arm64）定向 VM/Native 各 4/4：实际 localhost OP_MSG ping/insert/find、错误响应 ID/关闭连接、BSON 有符号线向量均通过。本轮未连接真实 MongoDB 服务或使用任何凭据。
+
+
+2026-12-29：旧声明迁移到 `const`；当前 Mac arm64 编译器严格 VM/native 各 4/4。未重新验证真实服务。
