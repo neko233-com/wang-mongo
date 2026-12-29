@@ -1,0 +1,9 @@
+---
+name: wang-mongo-scram
+description: Use bounded standalone local MongoDB SCRAM-SHA256 with recoverable operation-only CRUD and exact immutable shared crypto pin.
+---
+# Wang local MongoDB SCRAM
+
+- Import `client` (mongo member scram), `mongo` root and shared `scram` member from wang-crypto exact `19bcc762daa36fda8e96c394311f5e5e4b82dc1f`. `OpenLocalScram(address,authDatabase,database,user,password,nonce,timeoutMs)` operation-only Session. Caller fresh CSPRNG nonce (checked OS Result then hex), explicit printable ASCII, trusted loopback only. Mandatory standalone hello, exact SHA256 server proof and done; no fallback, TLS, external production or Unicode SASLprep.
+- `Ping`, `InsertOne`, `FindOne`, `Count`, `DeleteOne`, `Close`; use trusted structured `mongo.NewDoc` trees, explicit allowlisted filters and namespace, validate document before copy/encode. `ValidateBson` strict raw bounds, duplicate/invalid types/UTF8 refuse. Frame1MiB, input tree512KiB estimated, depth8/512 fields, field64KiB, no arbitrary command or cursor, no hidden retry. After attempted dispatch failure close with UnknownOutcome; reconcile externally instead of resending.
+- Exact source fixture: `scripts/RunMockGate.py` independent peer9/9 each VM/native; `scripts/RunLiveGate.sh` actual cached disposable Mongo7.0.50 ARM64 matching Kiri daemon 512MiB/1CPU, synthetic limited user, both Mac VM/native typed CRUD/wrong auth; independently verified records. No user database. `scripts/RunColdGate.sh <reviewed exact Mongo source>` three-row root/member/crypto member v3 exact lock and offline nested tests. See README for verified compiler and scope.

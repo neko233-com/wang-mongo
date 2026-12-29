@@ -1,0 +1,13 @@
+import client;
+fn main(){
+    const args=Os.Args();AssertEq(args.Len(),3);const mode=args[1];
+    const s=client.OpenLocalScram(args[0],"auth","db","fixture","mock-secret",args[2],400);
+    if(mode=="wrong_nonce"||mode=="wrong_proof"||mode=="wrong_conversation"||mode=="duplicate"){
+        Assert(!s.IsOpen());AssertEq(s.Error(),"authentication_failed");Assert(!s.Ping().UnknownOutcome);s.Close();return;
+    }
+    Assert(s.IsOpen());const result=s.Ping();
+    if(mode=="timeout"||mode=="bad_bson"||mode=="bad_correlation"){
+        Assert(!result.Ok&&result.UnknownOutcome);Assert(!s.IsOpen());Assert(!s.Ping().UnknownOutcome);
+    }else{Assert(result.Ok&&s.IsOpen());}
+    s.Close();
+}

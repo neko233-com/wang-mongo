@@ -32,3 +32,5 @@ Node.Set* / Node.Push* 由所有者修改文档／数组并返回 void；原有�
 严格包检查、单测调用者及集成调用者编译检查通过；VM/Native 各 5 项，包括
 嵌套隔离、BSON 有符号值、本机 OP_MSG ping/insert/find、$db 与错误关联关闭。
 集成调用者仅编译，未连接真实 MongoDB、无凭据、TLS 或跨平台证明。
+
+新受信任本机开发优先使用 [有界 SCRAM 客户端](scram/README-CN.md)。根库 Connect 为旧明文、可能 panic、宽松 BSON 的兼容接口，不是生产默认；新子包已实测独立 MongoDB7.0.50，但无 TLS 或生产远程保证。

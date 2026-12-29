@@ -1,0 +1,21 @@
+import mongo;
+import "../src/Lib.wang" as client;
+@Test
+fn StrictBsonAndOwnedTreeBounds(){
+    const doc=mongo.NewDoc();doc.SetString("text","茶");doc.SetInt32("signed",-2147483648);doc.SetBinaryHex("raw","00ff80");doc.SetNull("none");
+    Assert(client.ValidateDocument(doc));const raw=Crypto.HexDecodeBytes(mongo.Encode(doc));Assert(client.ValidateBson(raw));Assert(!client.ValidateBson(raw.Slice(0,raw.Len()-1)));
+    const nested=mongo.NewDoc();nested.SetDoc("d",doc);Assert(client.ValidateDocument(nested));Assert(client.ValidateBson(Crypto.HexDecodeBytes(mongo.Encode(nested))));
+    const duplicate=mongo.NewDoc();duplicate.SetInt32("x",1);duplicate.SetInt32("x",2);Assert(!client.ValidateDocument(duplicate));Assert(!client.ValidateBson(Crypto.HexDecodeBytes(mongo.Encode(duplicate))));
+    for hex in ["090000000878000200","0e0000000578000100000001ff00","0e00000002780002000000ff0000","0800000013780000","0d0000001078000100000000","0a000000087800020000"]{Assert(!client.ValidateBson(Crypto.HexDecodeBytes(hex)));}
+    const wrong=mongo.NewDoc();wrong.SetInt32("x",2147483648);Assert(!client.ValidateDocument(wrong));
+    const tooMany=mongo.NewDoc();for i in 0..513{tooMany.SetInt32(ToString(i),i as int64);}Assert(!client.ValidateDocument(tooMany));
+    var deep=mongo.NewDoc();for i in 0..10{const next=mongo.NewDoc();next.SetDoc("child",deep);deep=next;}Assert(!client.ValidateDocument(deep));Assert(!client.ValidateBson(Crypto.HexDecodeBytes(mongo.Encode(deep))));
+}
+@Test
+fn AdmissionWithoutNetwork(){
+    for address in ["localhost:1","127.0.0.1:0","127.0.0.1:99999","127.0.0.1:1x","192.0.2.1:27017"]{
+        const session=client.OpenLocalScram(address,"auth","db","user","secret","abcdefghijklmnopqrstuvwx",25);Assert(!session.IsOpen());AssertEq(session.Error(),"invalid_connection_options");Assert(!session.Ping().Ok&&!session.Ping().UnknownOutcome);session.Close();
+    }
+    Assert(!client.OpenLocalScram("127.0.0.1:1","auth","db","user","茶","abcdefghijklmnopqrstuvwx",25).IsOpen());
+    Assert(!client.OpenLocalScram("127.0.0.1:1","auth","db","user","secret","short",25).IsOpen());
+}

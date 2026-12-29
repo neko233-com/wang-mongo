@@ -51,3 +51,5 @@ pass. Five VM and five native tests passed (including nested ownership
 isolation, exact signed BSON, actual ephemeral OP_MSG ping/insert/find,
 verified `$db` and mismatch close). Integration consumer was compile-only;
 no real MongoDB server, credentials, TLS or other-platform proof.
+
+**Prefer the checked opt-in [SCRAM client](scram/README.md)** for new trusted-loopback development. Existing root Connect is a legacy plaintext/panic-capable API with permissive BSON limitations, not a production default. New member has bounded strict BSON/OP_MSG, server proof and explicit unknown outcome, actual isolated MongoDB7.0.50 typed CRUD; no TLS or external production.

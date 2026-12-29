@@ -1,0 +1,21 @@
+import mongo;
+import client;
+fn main(){
+    const args=Os.Args();AssertEq(args.Len(),6);
+    const endpoint="127.0.0.1:"+args[0];const password=args[1];const lane=args[2];
+    const wrong=client.OpenLocalScram(endpoint,"wang","wang","fixture",password+"wrong",args[3],3000);Assert(!wrong.IsOpen());AssertEq(wrong.Error(),"authentication_failed");Assert(!wrong.Ping().Ok);
+    const missing=client.OpenLocalScram(endpoint,"wang","wang","absent",password,args[4],3000);Assert(!missing.IsOpen());AssertEq(missing.Error(),"authentication_failed");
+    const s=client.OpenLocalScram(endpoint,"wang","wang","fixture",password,args[5],3000);if(!s.IsOpen()){Io.Println(s.Error());}Assert(s.IsOpen());Assert(s.Ping().Ok);
+    const doc=mongo.NewDoc();doc.SetString("_id",lane);doc.SetString("hero","茶');--");doc.SetInt32("rank",-2147483648);doc.SetInt64("score",9000000000000000);doc.SetBinaryHex("raw","00ff80");doc.SetNull("nullable");doc.SetString("empty","");
+    const inserted=s.InsertOne("matches",doc);if(!inserted.Ok){Io.Println(inserted.Error);}Assert(inserted.Ok);AssertEq(mongo.GetInt(inserted.Reply,"n"),1);
+    const filter=mongo.NewDoc();filter.SetString("_id",lane);
+    const found=s.FindOne("matches",filter);if(!found.Ok){Io.Println(found.Error);}Assert(found.Ok);const batch=mongo.GetArray(mongo.GetDoc(found.Reply,"cursor"),"firstBatch");AssertEq(batch.Children.Len(),1);
+    const row=batch.Children.Get(0);AssertEq(mongo.GetString(row,"hero"),"茶');--");AssertEq(mongo.GetInt(row,"rank"),-2147483648);AssertEq(mongo.GetInt(row,"score"),9000000000000000);AssertEq(mongo.Find(row,"raw").Hex,"00ff80");AssertEq(mongo.Find(row,"nullable").Kind,"null");AssertEq(mongo.Find(row,"empty").Kind,"string");AssertEq(mongo.GetString(row,"empty"),"");
+    const count=s.Count("matches",filter);if(!count.Ok){Io.Println(count.Error);}Assert(count.Ok);AssertEq(mongo.GetInt(count.Reply,"n"),1);
+    const refused=s.DeleteOne("matches",mongo.NewDoc());Assert(!refused.Ok&&!refused.UnknownOutcome);Assert(s.IsOpen());
+    const removable=mongo.NewDoc();removable.SetString("_id",lane+"-remove");Assert(s.InsertOne("matches",removable).Ok);Assert(s.DeleteOne("matches",removable).Ok);const gone=s.FindOne("matches",removable);Assert(gone.Ok);AssertEq(mongo.GetArray(mongo.GetDoc(gone.Reply,"cursor"),"firstBatch").Children.Len(),0);
+    // Duplicate mutation must never be mistaken for successful write; the
+    // conservative adapter closes after an invalid/failed receipt.
+    const duplicate=s.InsertOne("matches",doc);Assert(!duplicate.Ok&&duplicate.UnknownOutcome);Assert(!s.IsOpen());Assert(!s.Ping().Ok);s.Close();
+    Io.Println("Mongo SCRAM standalone bounded CRUD PASS "+lane);
+}
