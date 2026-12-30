@@ -8,12 +8,12 @@ description: "Use BSON tree ownership and bounded local MongoDB OP_MSG client he
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-mongo`, manifest version `0.1.0`, entry `src/lib.wang`.
-- Source revision: `f3c118293dca00d7353b7d5dc23171f884836dc9` (reviewed source, not a release tag).
+- Package: `wang-mongo`, manifest version `0.1.0`, entry `src/Lib.wang`.
+- Source revision: `dfda7acfd1b15b4fe1b26fa066cc57b0fefcd13a` (reviewed source, not a release tag).
 - Catalog source evidence: `a96a184984584ff4c66c4bf2104f325b2c02ffa5` (historical proof may differ from the source revision).
 - Declared dependency aliases: none. Preserve a checked lock and the configured shared cache.
-- Read `wang.toml`, `src/lib.wang`, and `README.md` before implementing a consumer; exact signatures and limitations live there. Relative imports are case-sensitive.
-- For a new consumer, the named-ref descriptor is `mongo = { git = "https://github.com/neko233-com/wang-mongo", branch = "main" }` under `[dependencies]`. Verify the resolved commit against the source you reviewed and retain its exact lock. Import with `import mongo;`. Do not silently update an existing lock.
+- Read `wang.toml`, `src/Lib.wang`, and `README.md` before implementing a consumer; exact signatures and limitations live there. Relative imports are case-sensitive.
+- For a new consumer, the named-ref descriptor is `Mongo = { git = "https://github.com/neko233-com/wang-mongo", branch = "main" }` under `[dependencies]`. Verify the resolved commit against the source you reviewed and retain its exact lock. Import with `import Mongo;`. Do not silently update an existing lock.
 
 ## Choose the API
 
@@ -33,3 +33,5 @@ Use the exact package API, not a guessed standard-library equivalent.
 - Start with `wang check .`; run only the affected existing test group(s): `tests/Mongo.test.wang`.
 - Example from repo root: `wang test tests/Mongo.test.wang --strict -j 1` and `wang test tests/Mongo.test.wang --strict --native -j 1`. These are commands, not new verification receipts. Use only the changed test group during development; use explicit synthetic/local service fixtures and remove only owned scratch processes/files.
 - If the checked compiler or dependency rejects older syntax, migrate intentionally with tests; never disable ownership to hide a diagnostic. Do not claim TLS, live service, platform or production acceptance beyond actual evidence.
+
+- Current canonical source dfda7acfd1b15b4fe1b26fa066cc57b0fefcd13a, strict retirement compiler19f2689 CWANG=0: Root VM5/5, SCRAM admission2/2, strict root and two children ownership clean; independent exact fragmented SCRAM peer actual VM/native1/1 each, crypto pin f9fe28aed3b157b57e6e6f276bd0d49af4ed2f2f. No live Mongo, no new TLS peer claim. Historical peer/platform proofs remain separately scoped.
