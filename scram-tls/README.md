@@ -98,3 +98,7 @@ service. Go/OpenSSL/Python/Docker are verifier tools, not user runtime
 dependencies.
 
 Current canonical source migration with strict retirement compiler19f2689 CWANG=0: Root VM5/5, SCRAM admission2/2, strict root and two children ownership clean; independent exact fragmented SCRAM peer actual VM/native1/1 each, crypto pin f9fe28aed3b157b57e6e6f276bd0d49af4ed2f2f. No live Mongo, no new TLS peer claim. Historical earlier dependency pins are evidence only; review current exact source and lock.
+
+## Exact canonical installed source receipt
+
+Exact current source dfda7acfd1b15b4fe1b26fa066cc57b0fefcd13a with shared crypto f9fe28aed3b157b57e6e6f276bd0d49af4ed2f2f, four-row v3 lock c54c48f74078f0e6759833e635e5602e33f484df041eeb4c0122ce6e894d095f strict retirement19f2689 8/235/30 ownership clean and unchanged lock, Git-only PATH, network denied after acquisition. Independent fragmented SCRAM VM/native actual; no live DB/native TLS new claim.
