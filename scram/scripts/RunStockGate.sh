@@ -2,11 +2,11 @@
 # Explicit compiler-owned Linux x64 guest stock mode, only two local modes.
 set -euo pipefail
 umask 077
-cd "$(dirname "$0")/../..";root="$PWD";compiler="${WANG_GATE_COMPILER:-wang}";crypto="${WANG_CRYPTO_ROOT:-$root/../wang/libraries/wang-crypto}";pin=19bcc762daa36fda8e96c394311f5e5e4b82dc1f
+cd "$(dirname "$0")/../..";root="$PWD";compiler="${WANG_GATE_COMPILER:-wang}";crypto="${WANG_CRYPTO_ROOT:-$root/../wang/libraries/wang-crypto}";pin=f9fe28aed3b157b57e6e6f276bd0d49af4ed2f2f
 scratch=$(mktemp -d /tmp/wang-mongo-stock.XXXXXX);trap 'rm -rf -- "$scratch"' EXIT HUP INT TERM
-cp src/lib.wang "$scratch/Mongo.wang";git -C "$crypto" show "$pin:scram/src/Lib.wang" > "$scratch/Scram.wang"
-sed -e 's/^import mongo;/import "Mongo.wang" as mongo;/' -e 's/^import scram;/import "Scram.wang" as scram;/' scram/src/Lib.wang > "$scratch/Client.wang"
-sed 's/^import client;/import "Client.wang" as client;/' scram/tests/MockGate.wang > "$scratch/MockMain.wang"
+cp src/Lib.wang "$scratch/Mongo.wang";git -C "$crypto" show "$pin:scram/src/Lib.wang" > "$scratch/Scram.wang"
+sed -e 's/^import Mongo;/import "Mongo.wang" as Mongo;/' -e 's/^import Scram;/import "Scram.wang" as Scram;/' scram/src/Lib.wang > "$scratch/Client.wang"
+sed 's/^import MongoScram;/import "Client.wang" as MongoScram;/' scram/tests/MockGate.wang > "$scratch/MockMain.wang"
 unset WANG_TLS_STATIC_ARCHIVE WANG_TLS_UNWIND_ARCHIVE
 CWANG=0 "$compiler" build-bin "$scratch/MockMain.wang" --backend native --no-plugins --target linux -o "$scratch/stock";file "$scratch/stock/MockMain";shasum -a256 "$compiler" "$scratch/stock/MockMain"
 mkdir "$scratch/proof";cp "$scratch/stock/MockMain" scram/scripts/RunMockGate.py "$scratch/proof/"

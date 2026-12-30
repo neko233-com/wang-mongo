@@ -1,7 +1,7 @@
-import client;
+import MongoScram;
 fn main(){
     const args=Os.Args();AssertEq(args.Len(),3);const mode=args[1];
-    const s=client.OpenLocalScram(args[0],"auth","db","fixture","mock-secret",args[2],400);
+    const s=MongoScram.OpenLocalScram(args[0],"auth","db","fixture","mock-secret",args[2],400);
     if(mode=="wrong_nonce"||mode=="wrong_proof"||mode=="wrong_conversation"||mode=="duplicate"){
         Assert(!s.IsOpen());AssertEq(s.Error(),"authentication_failed");Assert(!s.Ping().UnknownOutcome);s.Close();return;
     }

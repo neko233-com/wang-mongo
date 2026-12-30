@@ -7,12 +7,12 @@ plaintext prelude, credentials before trust, fallback, replay or DNS lookup.
 Normal root/local users do not import TLS; the optional official bundled provider needs no external archive.
 
 ```wang
-import mongo;
-import secure;
-const s=secure.OpenTlsScram("127.0.0.1:27017","db.example.com",caDer,
+import Mongo;
+import MongoTls;
+const s=MongoTls.OpenTlsScram("127.0.0.1:27017","db.example.com",caDer,
     "authdb","game",user,password,freshNonce,2000);
 if(s.IsOpen()){
-    const doc=mongo.NewDoc();doc.SetString("_id","match-1");
+    const doc=Mongo.NewDoc();doc.SetString("_id","match-1");
     const receipt=s.InsertOne("matches",doc);
     if(!receipt.Ok&&receipt.UnknownOutcome){ /* reconcile, never replay */ }
 }
@@ -96,3 +96,5 @@ The prior archive1 evidence remains historical only. The script rejects
 unset/1/external archive before work; `WANG_GATE_COMPILE_ONLY=1` for no
 service. Go/OpenSSL/Python/Docker are verifier tools, not user runtime
 dependencies.
+
+Current canonical source migration with strict retirement compiler19f2689 CWANG=0: Root VM5/5, SCRAM admission2/2, strict root and two children ownership clean; independent exact fragmented SCRAM peer actual VM/native1/1 each, crypto pin f9fe28aed3b157b57e6e6f276bd0d49af4ed2f2f. No live Mongo, no new TLS peer claim. Historical earlier dependency pins are evidence only; review current exact source and lock.

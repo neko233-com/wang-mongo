@@ -2,7 +2,7 @@
 # Official bundled stock0 verified native TLS MongoDB7 standalone, isolated cached service.
 set -euo pipefail
 umask 077
-cd "$(dirname "$0")/../..";root="$PWD";crypto_pin=19bcc762daa36fda8e96c394311f5e5e4b82dc1f
+cd "$(dirname "$0")/../..";root="$PWD";crypto_pin=f9fe28aed3b157b57e6e6f276bd0d49af4ed2f2f
 pin="${1:-}";[[ "$pin" =~ ^[a-f0-9]{40}$ && "${CWANG-}" == 0 && -z "${WANG_TLS_STATIC_ARCHIVE-}" && -z "${WANG_TLS_UNWIND_ARCHIVE-}" ]]||{ echo 'need explicit CWANG=0, no external TLS archive, reviewed exact Mongo source' >&2; exit 2; }
 compiler="$(command -v "${WANG_GATE_COMPILER:-wang}")";[[ "$compiler" == /* && -x "$compiler" ]]
 scratch=$(mktemp -d /tmp/wang-mongo-tls.XXXXXX); cid="";client_cid="$scratch/client.cid"
@@ -18,13 +18,13 @@ name = "wang-mongo-tls-gate"
 version = "0.1.0"
 entry = "Main.wang"
 [dependencies]
-mongo = { git = "https://github.com/neko233-com/wang-mongo", branch = "main" }
-client = { git_package = { origin = "https://github.com/neko233-com/wang-mongo", branch = "main", subdir = "scram" } }
-secure = { git_package = { origin = "https://github.com/neko233-com/wang-mongo", branch = "main", subdir = "scram-tls" } }
-scram = { git_package = { origin = "https://github.com/neko233-com/wang-crypto", branch = "main", subdir = "scram" } }
+Mongo = { git = "https://github.com/neko233-com/wang-mongo", branch = "main" }
+MongoScram = { git_package = { origin = "https://github.com/neko233-com/wang-mongo", branch = "main", subdir = "scram" } }
+MongoTls = { git_package = { origin = "https://github.com/neko233-com/wang-mongo", branch = "main", subdir = "scram-tls" } }
+Scram = { git_package = { origin = "https://github.com/neko233-com/wang-crypto", branch = "main", subdir = "scram" } }
 MANIFEST
- CWANG=0 HOME="$scratch/home" GIT_CONFIG_NOSYSTEM=1 "$compiler" get . --install mongo --commit "$pin" --install client --commit "$pin" --install secure --commit "$pin" --install scram --commit "$crypto_pin" --reachable
- python3 -B -c 'import sys,tomllib;d=tomllib.load(open("wang.lock","rb"));r={x["name"]:x for x in d["packages"]};assert d["version"]==3 and set(r)=={"mongo","client","secure","scram"};assert all(r[k]["git"]=="https://github.com/neko233-com/wang-mongo" and r[k]["commit"]==sys.argv[1] for k in ("mongo","client","secure"));assert not r["mongo"].get("subdir") and r["client"]["subdir"]=="scram" and r["secure"]["subdir"]=="scram-tls";assert r["scram"]["git"]=="https://github.com/neko233-com/wang-crypto" and r["scram"]["subdir"]=="scram" and r["scram"]["commit"]==sys.argv[2];print("exact four-row Mongo root/two members/shared crypto SCRAM lock")' "$pin" "$crypto_pin"
+ CWANG=0 HOME="$scratch/home" GIT_CONFIG_NOSYSTEM=1 "$compiler" get . --install Mongo --commit "$pin" --install MongoScram --commit "$pin" --install MongoTls --commit "$pin" --install Scram --commit "$crypto_pin" --reachable
+ python3 -B -c 'import sys,tomllib;d=tomllib.load(open("wang.lock","rb"));r={x["name"]:x for x in d["packages"]};assert d["version"]==3 and set(r)=={"Mongo","MongoScram","MongoTls","Scram"};assert all(r[k]["git"]=="https://github.com/neko233-com/wang-mongo" and r[k]["commit"]==sys.argv[1] for k in ("Mongo","MongoScram","MongoTls"));assert not r["Mongo"].get("subdir") and r["MongoScram"]["subdir"]=="scram" and r["MongoTls"]["subdir"]=="scram-tls";assert r["Scram"]["git"]=="https://github.com/neko233-com/wang-crypto" and r["Scram"]["subdir"]=="scram" and r["Scram"]["commit"]==sys.argv[2];print("exact four-row Mongo root/two members/shared crypto SCRAM lock")' "$pin" "$crypto_pin"
  before=$(shasum -a256 wang.lock|cut -d' ' -f1);export GIT_ALLOW_PROTOCOL=none
  env -i CWANG=0 PATH="$scratch/git-only" HOME="$scratch/home" WANG_HOME="$scratch/cache" GIT_ALLOW_PROTOCOL=none GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 "$compiler" check . --ownership;env -i CWANG=0 PATH="$scratch/git-only" HOME="$scratch/home" WANG_HOME="$scratch/cache" GIT_ALLOW_PROTOCOL=none GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 "$compiler" build-bin . --backend native --no-plugins --target x86_64-unknown-linux-musl -o "$scratch/run";mv "$scratch/run/wang-mongo-tls-gate" "$scratch/run/Main"
  [[ "$before" == "$(shasum -a256 wang.lock|cut -d' ' -f1)" ]];echo "OFFLINE_MONGO_TLS_LOCK_SHA256 $before"

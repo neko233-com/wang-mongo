@@ -26,13 +26,13 @@ external-service, TLS or Linux acceptance result.
 ## Ownership and source API migration
 
 `Node.Set*` / `Node.Push*` mutate the owning document/array and return
-`void`. The same top-level statement forms (e.g. `mongo.SetString(doc,
+`void`. The same top-level statement forms (e.g. `Mongo.SetString(doc,
 "name", value)`) are retained as wrappers. This intentionally removes old
 borrowed return aliases and chaining: replace assignment/chaining of these
 setters with sequential owner calls. Example:
 
 ```wang
-const doc = mongo.NewDoc();
+const doc = Mongo.NewDoc();
 doc.SetString("name", "hero");
 doc.SetInt64("score", 9000000000);
 ```
@@ -57,3 +57,7 @@ no real MongoDB server, credentials, TLS or other-platform proof.
 Optional verified native [Mongo TLS1.3 SCRAM](scram-tls/README.md), current actual official bundled explicit CWANG=0 native Linux amd64 musl (no user TLS archive/toolchain), same strict engine as trusted-loopback SCRAM; real disposable TLS-only Mongo7.0.50 and independent trust negatives, no plaintext downgrade/remote production. Ordinary pure scram explicit Linux stock0 two independent peer modes also actual, no external archive.
 
 Exact current TLS installed four-row root/member/crypto lock `ccef685ea2c0e9b2b502ae0b7b83a3d5641db41de308da939ec4dbbcbd1eb32d` unchanged after Git-only stock0 strict/native; actual cached Mongo7.0.50 TLS-only and independent wrong-trust peer passed. Earlier transitional archive1 receipts historical only.
+
+## Canonical source / 规范源码
+
+Current primary Mac retirement compiler19f2689062bb CWANG=0. Root VM5/5, SCRAM admission2/2, strict root and two children ownership clean; independent exact fragmented SCRAM peer actual VM/native1/1 each, crypto pin f9fe28aed3b157b57e6e6f276bd0d49af4ed2f2f. No live Mongo, no new TLS peer claim. Use Mongo, MongoScram, Scram, MongoTls and exact `src/Lib.wang`; historical live/native receipts retain their original source/pins.

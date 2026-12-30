@@ -1,7 +1,7 @@
 // Bounded trusted local Mongo OP_MSG with explicit SCRAM-SHA256.
-import mongo;
-import scram;
-import utf8;
+import Mongo;
+import Scram;
+import Utf8;
 const WireLimit:int32=1048576;
 const BodyLimit:int32=524288;
 const NodeLimit:int32=512;
@@ -25,7 +25,7 @@ fn scanDocument(data:bytes,start:int32,limit:int32,depth:int32,array:bool)->int3
         const kind=data[pos];pos+=1;const keyStart=pos;
         while(pos<end-1&&data[pos]!=0&&pos-keyStart<=128){pos+=1;}
         if(pos>=end-1||data[pos]!=0||pos-keyStart<1||pos-keyStart>128){return -1;}
-        const keyBytes=data.Slice(keyStart,pos);if(!utf8.valid(keyBytes)){return -1;}
+        const keyBytes=data.Slice(keyStart,pos);if(!Utf8.valid(keyBytes)){return -1;}
         const key=keyBytes.AsString();if(keys.Contains(key)||(array&&key!=ToString(keys.Len()))){return -1;}keys.Push(key);pos+=1;
         if(kind==1||kind==9||kind==18){if(end-1-pos<8){return -1;}pos+=8;}
         else if(kind==16){if(end-1-pos<4){return -1;}pos+=4;}
@@ -35,7 +35,7 @@ fn scanDocument(data:bytes,start:int32,limit:int32,depth:int32,array:bool)->int3
         else if(kind==2){
             if(end-1-pos<4){return -1;}const length=u32le(data,pos);pos+=4;
             if(length<1||length>65537||length>(end-1-pos) as int64){return -1;}
-            const next=pos+(length as int32);if(data[next-1]!=0||!utf8.valid(data.Slice(pos,next-1))){return -1;}pos=next;
+            const next=pos+(length as int32);if(data[next-1]!=0||!Utf8.valid(data.Slice(pos,next-1))){return -1;}pos=next;
         }else if(kind==5){
             if(end-1-pos<5){return -1;}const length=u32le(data,pos);pos+=4;
             if(length>65536||data[pos]!=0){return -1;}pos+=1;if(length>(end-1-pos) as int64){return -1;}pos+=length as int32;
@@ -51,7 +51,7 @@ pub fn ValidateBson(data:bytes)->bool {
 }
 fn validKey(value:string)->bool {
     if(value.Len()<1||value.Len()>128){return false;}const raw=value.AsBytes();if(raw.Len()>128){return false;}
-    for i in 0..raw.Len(){if(raw[i]==0){return false;}}return utf8.valid(raw);
+    for i in 0..raw.Len(){if(raw[i]==0){return false;}}return Utf8.valid(raw);
 }
 fn validHex(value:string,max:int32)->bool {
     if(value.Len()>max*2||value.Len()%2!=0||value.AsBytes().Len()!=value.Len()){return false;}
@@ -61,7 +61,7 @@ class treeBudget {
     Nodes:int32; Bytes:int32;
 // Validate caller-owned trusted trees before deep copy/encoding. Depth bound
 // also rejects cyclic structures, without unbounded recursion.
-fn checkTree(node:mongo.Node,depth:int32)->bool {
+fn checkTree(node:Mongo.Node,depth:int32)->bool {
     if(depth>DepthLimit||self.Nodes<=0||node.Children.Len()>NodeLimit){return false;}self.Nodes-=1;
     if(node.Kind!="doc"&&node.Kind!="array"){return false;}
     self.Bytes+=5;if(self.Bytes>BodyLimit){return false;}
@@ -84,7 +84,7 @@ fn checkTree(node:mongo.Node,depth:int32)->bool {
     }return true;
 }
 }
-pub fn ValidateDocument(node:mongo.Node)->bool {if(node.Kind!="doc"){return false;}const budget=new treeBudget{Nodes:NodeLimit,Bytes:0};return budget.checkTree(node,0);}
+pub fn ValidateDocument(node:Mongo.Node)->bool {if(node.Kind!="doc"){return false;}const budget=new treeBudget{Nodes:NodeLimit,Bytes:0};return budget.checkTree(node,0);}
 fn validNamespace(name:string)->bool {
     if(name.Len()<1||name.Len()>64||name.AsBytes().Len()!=name.Len()){return false;}
     for i in 0..name.Len(){if("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-".IndexOf(name.Substr(i,1))<0){return false;}}return true;
@@ -96,16 +96,16 @@ fn localEndpoint(address:string)->bool {
     return n>=1&&n<=65535;
 }
 pub class WireRead { readonly Ok:bool; readonly Data:bytes; }
-pub class CommandResult { readonly Ok:bool; readonly Error:string; readonly UnknownOutcome:bool; readonly Reply:mongo.Node; }
-fn failed(reason:string,unknown:bool)->CommandResult{return new CommandResult{Ok:false,Error:reason,UnknownOutcome:unknown,Reply:mongo.NewDoc()};}
+pub class CommandResult { readonly Ok:bool; readonly Error:string; readonly UnknownOutcome:bool; readonly Reply:Mongo.Node; }
+fn failed(reason:string,unknown:bool)->CommandResult{return new CommandResult{Ok:false,Error:reason,UnknownOutcome:unknown,Reply:Mongo.NewDoc()};}
 pub interface Session {
     fn IsOpen()->bool;
     fn Error()->string;
     fn Ping()->CommandResult;
-    fn InsertOne(collection:string,document:mongo.Node)->CommandResult;
-    fn FindOne(collection:string,filter:mongo.Node)->CommandResult;
-    fn Count(collection:string,filter:mongo.Node)->CommandResult;
-    fn DeleteOne(collection:string,filter:mongo.Node)->CommandResult;
+    fn InsertOne(collection:string,document:Mongo.Node)->CommandResult;
+    fn FindOne(collection:string,filter:Mongo.Node)->CommandResult;
+    fn Count(collection:string,filter:Mongo.Node)->CommandResult;
+    fn DeleteOne(collection:string,filter:Mongo.Node)->CommandResult;
     fn Close();
 }
 // Explicit trusted transport integration. Engine only borrows the same
@@ -122,10 +122,10 @@ pub interface TrustedSessionEngine {
     fn Error()->string;
     fn Authenticate(transport:TrustedWireTransport,authDatabase:string,user:string,password:string,nonce:string,deadline:int64)->bool;
     fn Ping(transport:TrustedWireTransport)->CommandResult;
-    fn InsertOne(transport:TrustedWireTransport,collection:string,document:mongo.Node)->CommandResult;
-    fn FindOne(transport:TrustedWireTransport,collection:string,filter:mongo.Node)->CommandResult;
-    fn Count(transport:TrustedWireTransport,collection:string,filter:mongo.Node)->CommandResult;
-    fn DeleteOne(transport:TrustedWireTransport,collection:string,filter:mongo.Node)->CommandResult;
+    fn InsertOne(transport:TrustedWireTransport,collection:string,document:Mongo.Node)->CommandResult;
+    fn FindOne(transport:TrustedWireTransport,collection:string,filter:Mongo.Node)->CommandResult;
+    fn Count(transport:TrustedWireTransport,collection:string,filter:Mongo.Node)->CommandResult;
+    fn DeleteOne(transport:TrustedWireTransport,collection:string,filter:Mongo.Node)->CommandResult;
     fn Close(transport:TrustedWireTransport);
 }
 class plainWire implements TrustedWireTransport {
@@ -163,13 +163,13 @@ class sessionState implements TrustedSessionEngine {
     fn Error()->string{return self.error;}
     fn Close(transport:TrustedWireTransport){transport.Close();self.authenticated=false;}
     fn abort(transport:TrustedWireTransport,reason:string,unknown:bool)->CommandResult{self.Close(transport);self.error=reason;return failed(reason,unknown);}
-    fn command(transport:TrustedWireTransport,cmd:mongo.Node,deadline:int64,mutation:bool)->CommandResult {
+    fn command(transport:TrustedWireTransport,cmd:Mongo.Node,deadline:int64,mutation:bool)->CommandResult {
         if(!transport.IsOpen()){return failed("connection_closed",false);}
         if(Time.NowUs()>=deadline||!ValidateDocument(cmd)){return failed("invalid_or_expired_command",false);}
-        const bson=mongo.Encode(cmd);const total=21+bson.Len()/2;
+        const bson=Mongo.Encode(cmd);const total=21+bson.Len()/2;
         if(total>WireLimit){return failed("request_too_large",false);}
         if(self.requestId>=2147483647){self.requestId=0;}self.requestId+=1;
-        const frame=Crypto.HexDecodeBytes(mongo.LeHexPub(total,4)+mongo.LeHexPub(self.requestId,4)+"00000000dd0700000000000000"+bson);
+        const frame=Crypto.HexDecodeBytes(Mongo.LeHexPub(total,4)+Mongo.LeHexPub(self.requestId,4)+"00000000dd0700000000000000"+bson);
         if(!transport.WriteAll(frame,deadline)){return self.abort(transport,"transport_write_failed",true);}
         const header=transport.ReadExact(16,deadline);if(!header.Ok||header.Data.Len()!=16){return self.abort(transport,"transport_read_failed",true);}
         const length=u32le(header.Data,0);
@@ -177,7 +177,7 @@ class sessionState implements TrustedSessionEngine {
         const rest=transport.ReadExact((length as int32)-16,deadline);if(!rest.Ok||rest.Data.Len()!=(length as int32)-16){return self.abort(transport,"transport_read_failed",true);}
         if(u32le(rest.Data,0)!=0||rest.Data[4]!=0){return self.abort(transport,"unsupported_message_shape",true);}
         const payload=rest.Data.Slice(5,rest.Data.Len());if(!ValidateBson(payload)){return self.abort(transport,"invalid_bson",true);}
-        const doc=mongo.Decode(Crypto.HexEncode(payload));const ok=mongo.Find(doc,"ok");
+        const doc=Mongo.Decode(Crypto.HexEncode(payload));const ok=Mongo.Find(doc,"ok");
         if((ok.Kind=="double"&&ok.F==1.0)||((ok.Kind=="int32"||ok.Kind=="int64")&&ok.I==1)){return new CommandResult{Ok:true,Error:"",UnknownOutcome:false,Reply:doc};}
         if((ok.Kind=="double"&&ok.F==0.0)||((ok.Kind=="int32"||ok.Kind=="int64")&&ok.I==0)){
             if(mutation){return self.abort(transport,"server_mutation_failed",true);}return failed("server_command_failed",false);
@@ -185,36 +185,36 @@ class sessionState implements TrustedSessionEngine {
         return self.abort(transport,"invalid_command_status",true);
     }
     fn handshake(transport:TrustedWireTransport,deadline:int64)->bool {
-        const cmd=mongo.NewDoc();cmd.SetInt32("hello",1);cmd.SetString("$db","admin");
+        const cmd=Mongo.NewDoc();cmd.SetInt32("hello",1);cmd.SetString("$db","admin");
         const reply=self.command(transport,cmd,deadline,false);if(!reply.Ok){return false;}
-        const version=mongo.Find(reply.Reply,"maxWireVersion");const writable=mongo.Find(reply.Reply,"isWritablePrimary");
-        return version.Kind=="int32"&&version.I>=6&&version.I<=128&&writable.Kind=="bool"&&writable.B&&!mongo.Has(reply.Reply,"setName")&&!mongo.Has(reply.Reply,"msg");
+        const version=Mongo.Find(reply.Reply,"maxWireVersion");const writable=Mongo.Find(reply.Reply,"isWritablePrimary");
+        return version.Kind=="int32"&&version.I>=6&&version.I<=128&&writable.Kind=="bool"&&writable.B&&!Mongo.Has(reply.Reply,"setName")&&!Mongo.Has(reply.Reply,"msg");
     }
     fn authenticateScram(transport:TrustedWireTransport,authDatabase:string,user:string,password:string,nonce:string,deadline:int64)->bool {
-        const start=scram.Start(user,nonce);if(!start.Ok){return false;}
-        const cmd=mongo.NewDoc();cmd.SetInt32("saslStart",1);cmd.SetString("mechanism","SCRAM-SHA-256");cmd.SetBinaryHex("payload",Crypto.HexEncode(start.Message));
-        const opts=mongo.NewDoc();opts.SetBool("skipEmptyExchange",true);cmd.SetDoc("options",opts);cmd.SetString("$db",authDatabase);
+        const start=Scram.Start(user,nonce);if(!start.Ok){return false;}
+        const cmd=Mongo.NewDoc();cmd.SetInt32("saslStart",1);cmd.SetString("mechanism","SCRAM-SHA-256");cmd.SetBinaryHex("payload",Crypto.HexEncode(start.Message));
+        const opts=Mongo.NewDoc();opts.SetBool("skipEmptyExchange",true);cmd.SetDoc("options",opts);cmd.SetString("$db",authDatabase);
         const first=self.command(transport,cmd,deadline,false);if(!first.Ok){return false;}
-        const id=mongo.Find(first.Reply,"conversationId");const done=mongo.Find(first.Reply,"done");const payload=mongo.Find(first.Reply,"payload");
+        const id=Mongo.Find(first.Reply,"conversationId");const done=Mongo.Find(first.Reply,"done");const payload=Mongo.Find(first.Reply,"payload");
         if(id.Kind!="int32"||id.I<0||done.Kind!="bool"||done.B||payload.Kind!="binary"||payload.Str!="00"||payload.Hex.Len()>4096){return false;}
-        const raw=Crypto.HexDecodeBytes(payload.Hex);if(!utf8.valid(raw)){return false;}
-        const final=scram.BuildFinal(start,raw.AsString(),password);if(!final.Ok||Time.NowUs()>=deadline){return false;}
-        const next=mongo.NewDoc();next.SetInt32("saslContinue",1);next.SetInt32("conversationId",id.I);next.SetBinaryHex("payload",Crypto.HexEncode(final.Message));next.SetString("$db",authDatabase);
+        const raw=Crypto.HexDecodeBytes(payload.Hex);if(!Utf8.valid(raw)){return false;}
+        const final=Scram.BuildFinal(start,raw.AsString(),password);if(!final.Ok||Time.NowUs()>=deadline){return false;}
+        const next=Mongo.NewDoc();next.SetInt32("saslContinue",1);next.SetInt32("conversationId",id.I);next.SetBinaryHex("payload",Crypto.HexEncode(final.Message));next.SetString("$db",authDatabase);
         const second=self.command(transport,next,deadline,false);if(!second.Ok){return false;}
-        const secondId=mongo.Find(second.Reply,"conversationId");const secondDone=mongo.Find(second.Reply,"done");const secondPayload=mongo.Find(second.Reply,"payload");
+        const secondId=Mongo.Find(second.Reply,"conversationId");const secondDone=Mongo.Find(second.Reply,"done");const secondPayload=Mongo.Find(second.Reply,"payload");
         if(secondId.Kind!="int32"||secondId.I!=id.I||secondDone.Kind!="bool"||secondPayload.Kind!="binary"||secondPayload.Str!="00"||secondPayload.Hex.Len()!=92){return false;}
-        const proof=Crypto.HexDecodeBytes(secondPayload.Hex);if(!utf8.valid(proof)||!final.VerifyServerFinal(proof.AsString())){return false;}
+        const proof=Crypto.HexDecodeBytes(secondPayload.Hex);if(!Utf8.valid(proof)||!final.VerifyServerFinal(proof.AsString())){return false;}
         if(!secondDone.B){
-            const last=mongo.NewDoc();last.SetInt32("saslContinue",1);last.SetInt32("conversationId",id.I);last.SetBinaryHex("payload","");last.SetString("$db",authDatabase);
+            const last=Mongo.NewDoc();last.SetInt32("saslContinue",1);last.SetInt32("conversationId",id.I);last.SetBinaryHex("payload","");last.SetString("$db",authDatabase);
             const third=self.command(transport,last,deadline,false);if(!third.Ok){return false;}
-            const thirdId=mongo.Find(third.Reply,"conversationId");const thirdDone=mongo.Find(third.Reply,"done");const thirdPayload=mongo.Find(third.Reply,"payload");
+            const thirdId=Mongo.Find(third.Reply,"conversationId");const thirdDone=Mongo.Find(third.Reply,"done");const thirdPayload=Mongo.Find(third.Reply,"payload");
             if(thirdId.Kind!="int32"||thirdId.I!=id.I||thirdDone.Kind!="bool"||!thirdDone.B||thirdPayload.Kind!="binary"||thirdPayload.Str!="00"||thirdPayload.Hex!=""){return false;}
         }
         return Time.NowUs()<deadline;
     }
     fn Authenticate(transport:TrustedWireTransport,authDatabase:string,user:string,password:string,nonce:string,deadline:int64)->bool {
         const now=Time.NowUs();
-        if(self.attempted||self.error!=""||!validNamespace(authDatabase)||!scram.ValidCredentials(user,password)||!scram.ValidClientNonce(nonce) ){self.Close(transport);self.error="invalid_connection_options";return false;}
+        if(self.attempted||self.error!=""||!validNamespace(authDatabase)||!Scram.ValidCredentials(user,password)||!Scram.ValidClientNonce(nonce) ){self.Close(transport);self.error="invalid_connection_options";return false;}
         self.attempted=true;
         if(!transport.IsOpen()){self.error="connect_failed";return false;}
         if(deadline<=now||deadline-now>(self.timeoutMs as int64)*1000){self.Close(transport);self.error="authentication_failed";return false;}
@@ -222,33 +222,33 @@ class sessionState implements TrustedSessionEngine {
         self.authenticated=true;return true;
     }
     fn Ping(transport:TrustedWireTransport)->CommandResult {
-        if((!self.authenticated||!transport.IsOpen())){return failed("connection_closed",false);}const cmd=mongo.NewDoc();cmd.SetInt32("ping",1);cmd.SetString("$db",self.database);return self.command(transport,cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,false);
+        if((!self.authenticated||!transport.IsOpen())){return failed("connection_closed",false);}const cmd=Mongo.NewDoc();cmd.SetInt32("ping",1);cmd.SetString("$db",self.database);return self.command(transport,cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,false);
     }
     fn validMutationReceipt(result:CommandResult,exactInsert:bool)->bool {
-        const n=mongo.Find(result.Reply,"n");const errors=mongo.Find(result.Reply,"writeErrors");
-        return !mongo.Has(result.Reply,"writeConcernError")&&(!mongo.Has(result.Reply,"writeErrors")||(errors.Kind=="array"&&errors.Children.Len()==0))&&(n.Kind=="int32"||n.Kind=="int64")&&n.I>=0&&n.I<=1&&(!exactInsert||n.I==1);
+        const n=Mongo.Find(result.Reply,"n");const errors=Mongo.Find(result.Reply,"writeErrors");
+        return !Mongo.Has(result.Reply,"writeConcernError")&&(!Mongo.Has(result.Reply,"writeErrors")||(errors.Kind=="array"&&errors.Children.Len()==0))&&(n.Kind=="int32"||n.Kind=="int64")&&n.I>=0&&n.I<=1&&(!exactInsert||n.I==1);
     }
-    fn InsertOne(transport:TrustedWireTransport,collection:string,document:mongo.Node)->CommandResult {
+    fn InsertOne(transport:TrustedWireTransport,collection:string,document:Mongo.Node)->CommandResult {
         if((!self.authenticated||!transport.IsOpen())||!validNamespace(collection)||!ValidateDocument(document)){return failed("invalid_or_closed_command",false);}
-        const cmd=mongo.NewDoc();cmd.SetString("insert",collection);const docs=mongo.NewArray();docs.PushDoc(document);cmd.SetDoc("documents",docs);cmd.SetBool("ordered",true);cmd.SetString("$db",self.database);
+        const cmd=Mongo.NewDoc();cmd.SetString("insert",collection);const docs=Mongo.NewArray();docs.PushDoc(document);cmd.SetDoc("documents",docs);cmd.SetBool("ordered",true);cmd.SetString("$db",self.database);
         const result=self.command(transport,cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,true);if(!result.Ok){return result;}if(!self.validMutationReceipt(result,true)){return self.abort(transport,"invalid_or_failed_mutation_receipt",true);}return result;
     }
-    fn FindOne(transport:TrustedWireTransport,collection:string,filter:mongo.Node)->CommandResult {
+    fn FindOne(transport:TrustedWireTransport,collection:string,filter:Mongo.Node)->CommandResult {
         if((!self.authenticated||!transport.IsOpen())||!validNamespace(collection)||!ValidateDocument(filter)){return failed("invalid_or_closed_command",false);}
-        const cmd=mongo.NewDoc();cmd.SetString("find",collection);cmd.SetDoc("filter",filter);cmd.SetInt32("limit",1);cmd.SetBool("singleBatch",true);cmd.SetString("$db",self.database);
+        const cmd=Mongo.NewDoc();cmd.SetString("find",collection);cmd.SetDoc("filter",filter);cmd.SetInt32("limit",1);cmd.SetBool("singleBatch",true);cmd.SetString("$db",self.database);
         const result=self.command(transport,cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,false);if(!result.Ok){return failed(result.Error,result.UnknownOutcome);}
-        const cursor=mongo.Find(result.Reply,"cursor");const id=mongo.Find(cursor,"id");const ns=mongo.Find(cursor,"ns");const batch=mongo.Find(cursor,"firstBatch");
+        const cursor=Mongo.Find(result.Reply,"cursor");const id=Mongo.Find(cursor,"id");const ns=Mongo.Find(cursor,"ns");const batch=Mongo.Find(cursor,"firstBatch");
         if(cursor.Kind!="doc"||id.Kind!="int64"||id.I!=0||ns.Kind!="string"||ns.Str!=self.database+"."+collection||batch.Kind!="array"||batch.Children.Len()>1){return self.abort(transport,"invalid_cursor_receipt",true);}
         if(batch.Children.Len()==1&&batch.Children.Get(0).Kind!="doc"){return self.abort(transport,"invalid_cursor_receipt",true);}return result;
     }
-    fn Count(transport:TrustedWireTransport,collection:string,filter:mongo.Node)->CommandResult {
+    fn Count(transport:TrustedWireTransport,collection:string,filter:Mongo.Node)->CommandResult {
         if((!self.authenticated||!transport.IsOpen())||!validNamespace(collection)||!ValidateDocument(filter)){return failed("invalid_or_closed_command",false);}
-        const cmd=mongo.NewDoc();cmd.SetString("count",collection);cmd.SetDoc("query",filter);cmd.SetString("$db",self.database);const result=self.command(transport,cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,false);
-        if(!result.Ok){return failed(result.Error,result.UnknownOutcome);}const n=mongo.Find(result.Reply,"n");if((n.Kind!="int32"&&n.Kind!="int64")||n.I<0){return self.abort(transport,"invalid_count_receipt",true);}return result;
+        const cmd=Mongo.NewDoc();cmd.SetString("count",collection);cmd.SetDoc("query",filter);cmd.SetString("$db",self.database);const result=self.command(transport,cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,false);
+        if(!result.Ok){return failed(result.Error,result.UnknownOutcome);}const n=Mongo.Find(result.Reply,"n");if((n.Kind!="int32"&&n.Kind!="int64")||n.I<0){return self.abort(transport,"invalid_count_receipt",true);}return result;
     }
-    fn DeleteOne(transport:TrustedWireTransport,collection:string,filter:mongo.Node)->CommandResult {
+    fn DeleteOne(transport:TrustedWireTransport,collection:string,filter:Mongo.Node)->CommandResult {
         if((!self.authenticated||!transport.IsOpen())||!validNamespace(collection)||!ValidateDocument(filter)||filter.Children.Len()==0){return failed("invalid_or_closed_command",false);}
-        const cmd=mongo.NewDoc();cmd.SetString("delete",collection);const deletes=mongo.NewArray();const spec=mongo.NewDoc();spec.SetDoc("q",filter);spec.SetInt32("limit",1);deletes.PushDoc(spec);cmd.SetDoc("deletes",deletes);cmd.SetString("$db",self.database);
+        const cmd=Mongo.NewDoc();cmd.SetString("delete",collection);const deletes=Mongo.NewArray();const spec=Mongo.NewDoc();spec.SetDoc("q",filter);spec.SetInt32("limit",1);deletes.PushDoc(spec);cmd.SetDoc("deletes",deletes);cmd.SetString("$db",self.database);
         const result=self.command(transport,cmd,Time.NowUs()+(self.timeoutMs as int64)*1000,true);if(!result.Ok){return result;}if(!self.validMutationReceipt(result,false)){return self.abort(transport,"invalid_or_failed_mutation_receipt",true);}return result;
     }
 }
@@ -260,7 +260,7 @@ pub fn NewTrustedSessionEngine(database:string,timeoutMs:int32)->TrustedSessionE
     return new sessionState{database:selected,timeoutMs:timeoutMs,requestId:0,authenticated:false,attempted:false,error:error};
 }
 pub fn ValidScramAdmission(authDatabase:string,database:string,user:string,password:string,nonce:string,timeoutMs:int32)->bool {
-    return validNamespace(authDatabase)&&validNamespace(database)&&scram.ValidCredentials(user,password)&&scram.ValidClientNonce(nonce)&&timeoutMs>=1&&timeoutMs<=60000;
+    return validNamespace(authDatabase)&&validNamespace(database)&&Scram.ValidCredentials(user,password)&&Scram.ValidClientNonce(nonce)&&timeoutMs>=1&&timeoutMs<=60000;
 }
 class localSession implements Session {
     private readonly engine:TrustedSessionEngine;
@@ -268,10 +268,10 @@ class localSession implements Session {
     fn IsOpen()->bool{return self.engine.IsAuthenticated()&&self.transport.IsOpen();}
     fn Error()->string{return self.engine.Error();}
     fn Ping()->CommandResult{return self.engine.Ping(self.transport);}
-    fn InsertOne(collection:string,document:mongo.Node)->CommandResult{return self.engine.InsertOne(self.transport,collection,document);}
-    fn FindOne(collection:string,filter:mongo.Node)->CommandResult{return self.engine.FindOne(self.transport,collection,filter);}
-    fn Count(collection:string,filter:mongo.Node)->CommandResult{return self.engine.Count(self.transport,collection,filter);}
-    fn DeleteOne(collection:string,filter:mongo.Node)->CommandResult{return self.engine.DeleteOne(self.transport,collection,filter);}
+    fn InsertOne(collection:string,document:Mongo.Node)->CommandResult{return self.engine.InsertOne(self.transport,collection,document);}
+    fn FindOne(collection:string,filter:Mongo.Node)->CommandResult{return self.engine.FindOne(self.transport,collection,filter);}
+    fn Count(collection:string,filter:Mongo.Node)->CommandResult{return self.engine.Count(self.transport,collection,filter);}
+    fn DeleteOne(collection:string,filter:Mongo.Node)->CommandResult{return self.engine.DeleteOne(self.transport,collection,filter);}
     fn Close(){self.engine.Close(self.transport);}
 }
 pub fn OpenLocalScram(address:string,authDatabase:string,database:string,user:string,password:string,nonce:string,timeoutMs:int32)->Session {

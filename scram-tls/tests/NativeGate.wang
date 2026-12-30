@@ -1,25 +1,25 @@
-import mongo;
-import client;
-import secure;
+import Mongo;
+import MongoScram;
+import MongoTls;
 fn main(){
     const args=Os.Args();AssertEq(args.Len(),12);
     const endpoint=args[0];const password=args[1];const lane="tls";
     const ca=Sys.FsReadByteBuf(args[2]);const badCa=Sys.FsReadByteBuf(args[6]);
-    const wrongTrust=secure.OpenTlsScram(args[7],"localhost",badCa,"auth","db","fixture",password,args[8],2500);Assert(!wrongTrust.IsOpen());AssertEq(wrongTrust.Error(),"tls_verification_failed");Assert(!wrongTrust.Ping().UnknownOutcome);
-    const wrongName=secure.OpenTlsScram(args[7],"bad.example.test",ca,"auth","db","fixture",password,args[9],2500);Assert(!wrongName.IsOpen());AssertEq(wrongName.Error(),"tls_verification_failed");Assert(!wrongName.Ping().UnknownOutcome);
-    const bad=secure.OpenTlsScram("localhost:27017","localhost",ca,"wang","wang","fixture",password,args[10],2000);Assert(!bad.IsOpen());AssertEq(bad.Error(),"invalid_connection_options");
-    const serverWrong=secure.OpenTlsScram(endpoint,"wrong.example.test",ca,"wang","wang","fixture",password,args[11],2500);Assert(!serverWrong.IsOpen());AssertEq(serverWrong.Error(),"tls_verification_failed");
-    const wrong=secure.OpenTlsScram(endpoint,"localhost",ca,"wang","wang","fixture",password+"wrong",args[3],3000);Assert(!wrong.IsOpen());AssertEq(wrong.Error(),"authentication_failed");Assert(!wrong.Ping().Ok);
-    const missing=secure.OpenTlsScram(endpoint,"localhost",ca,"wang","wang","absent",password,args[4],3000);Assert(!missing.IsOpen());AssertEq(missing.Error(),"authentication_failed");
-    const s=secure.OpenTlsScram(endpoint,"localhost",ca,"wang","wang","fixture",password,args[5],3000);if(!s.IsOpen()){Io.Println(s.Error());}Assert(s.IsOpen());Assert(s.Ping().Ok);
-    const doc=mongo.NewDoc();doc.SetString("_id",lane);doc.SetString("hero","茶');--");doc.SetInt32("rank",-2147483648);doc.SetInt64("score",9000000000000000);doc.SetBinaryHex("raw","00ff80");doc.SetNull("nullable");doc.SetString("empty","");
-    const inserted=s.InsertOne("matches",doc);if(!inserted.Ok){Io.Println(inserted.Error);}Assert(inserted.Ok);AssertEq(mongo.GetInt(inserted.Reply,"n"),1);
-    const filter=mongo.NewDoc();filter.SetString("_id",lane);
-    const found=s.FindOne("matches",filter);if(!found.Ok){Io.Println(found.Error);}Assert(found.Ok);const batch=mongo.GetArray(mongo.GetDoc(found.Reply,"cursor"),"firstBatch");AssertEq(batch.Children.Len(),1);
-    const row=batch.Children.Get(0);AssertEq(mongo.GetString(row,"hero"),"茶');--");AssertEq(mongo.GetInt(row,"rank"),-2147483648);AssertEq(mongo.GetInt(row,"score"),9000000000000000);AssertEq(mongo.Find(row,"raw").Hex,"00ff80");AssertEq(mongo.Find(row,"nullable").Kind,"null");AssertEq(mongo.Find(row,"empty").Kind,"string");AssertEq(mongo.GetString(row,"empty"),"");
-    const count=s.Count("matches",filter);if(!count.Ok){Io.Println(count.Error);}Assert(count.Ok);AssertEq(mongo.GetInt(count.Reply,"n"),1);
-    const refused=s.DeleteOne("matches",mongo.NewDoc());Assert(!refused.Ok&&!refused.UnknownOutcome);Assert(s.IsOpen());
-    const removable=mongo.NewDoc();removable.SetString("_id",lane+"-remove");Assert(s.InsertOne("matches",removable).Ok);Assert(s.DeleteOne("matches",removable).Ok);const gone=s.FindOne("matches",removable);Assert(gone.Ok);AssertEq(mongo.GetArray(mongo.GetDoc(gone.Reply,"cursor"),"firstBatch").Children.Len(),0);
+    const wrongTrust=MongoTls.OpenTlsScram(args[7],"localhost",badCa,"auth","db","fixture",password,args[8],2500);Assert(!wrongTrust.IsOpen());AssertEq(wrongTrust.Error(),"tls_verification_failed");Assert(!wrongTrust.Ping().UnknownOutcome);
+    const wrongName=MongoTls.OpenTlsScram(args[7],"bad.example.test",ca,"auth","db","fixture",password,args[9],2500);Assert(!wrongName.IsOpen());AssertEq(wrongName.Error(),"tls_verification_failed");Assert(!wrongName.Ping().UnknownOutcome);
+    const bad=MongoTls.OpenTlsScram("localhost:27017","localhost",ca,"wang","wang","fixture",password,args[10],2000);Assert(!bad.IsOpen());AssertEq(bad.Error(),"invalid_connection_options");
+    const serverWrong=MongoTls.OpenTlsScram(endpoint,"wrong.example.test",ca,"wang","wang","fixture",password,args[11],2500);Assert(!serverWrong.IsOpen());AssertEq(serverWrong.Error(),"tls_verification_failed");
+    const wrong=MongoTls.OpenTlsScram(endpoint,"localhost",ca,"wang","wang","fixture",password+"wrong",args[3],3000);Assert(!wrong.IsOpen());AssertEq(wrong.Error(),"authentication_failed");Assert(!wrong.Ping().Ok);
+    const missing=MongoTls.OpenTlsScram(endpoint,"localhost",ca,"wang","wang","absent",password,args[4],3000);Assert(!missing.IsOpen());AssertEq(missing.Error(),"authentication_failed");
+    const s=MongoTls.OpenTlsScram(endpoint,"localhost",ca,"wang","wang","fixture",password,args[5],3000);if(!s.IsOpen()){Io.Println(s.Error());}Assert(s.IsOpen());Assert(s.Ping().Ok);
+    const doc=Mongo.NewDoc();doc.SetString("_id",lane);doc.SetString("hero","茶');--");doc.SetInt32("rank",-2147483648);doc.SetInt64("score",9000000000000000);doc.SetBinaryHex("raw","00ff80");doc.SetNull("nullable");doc.SetString("empty","");
+    const inserted=s.InsertOne("matches",doc);if(!inserted.Ok){Io.Println(inserted.Error);}Assert(inserted.Ok);AssertEq(Mongo.GetInt(inserted.Reply,"n"),1);
+    const filter=Mongo.NewDoc();filter.SetString("_id",lane);
+    const found=s.FindOne("matches",filter);if(!found.Ok){Io.Println(found.Error);}Assert(found.Ok);const batch=Mongo.GetArray(Mongo.GetDoc(found.Reply,"cursor"),"firstBatch");AssertEq(batch.Children.Len(),1);
+    const row=batch.Children.Get(0);AssertEq(Mongo.GetString(row,"hero"),"茶');--");AssertEq(Mongo.GetInt(row,"rank"),-2147483648);AssertEq(Mongo.GetInt(row,"score"),9000000000000000);AssertEq(Mongo.Find(row,"raw").Hex,"00ff80");AssertEq(Mongo.Find(row,"nullable").Kind,"null");AssertEq(Mongo.Find(row,"empty").Kind,"string");AssertEq(Mongo.GetString(row,"empty"),"");
+    const count=s.Count("matches",filter);if(!count.Ok){Io.Println(count.Error);}Assert(count.Ok);AssertEq(Mongo.GetInt(count.Reply,"n"),1);
+    const refused=s.DeleteOne("matches",Mongo.NewDoc());Assert(!refused.Ok&&!refused.UnknownOutcome);Assert(s.IsOpen());
+    const removable=Mongo.NewDoc();removable.SetString("_id",lane+"-remove");Assert(s.InsertOne("matches",removable).Ok);Assert(s.DeleteOne("matches",removable).Ok);const gone=s.FindOne("matches",removable);Assert(gone.Ok);AssertEq(Mongo.GetArray(Mongo.GetDoc(gone.Reply,"cursor"),"firstBatch").Children.Len(),0);
     // Duplicate mutation must never be mistaken for successful write; the
     // conservative adapter closes after an invalid/failed receipt.
     const duplicate=s.InsertOne("matches",doc);Assert(!duplicate.Ok&&duplicate.UnknownOutcome);Assert(!s.IsOpen());Assert(!s.Ping().Ok);s.Close();

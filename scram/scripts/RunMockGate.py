@@ -4,7 +4,7 @@ import base64, hashlib, hmac, os, pathlib, secrets, socket, struct, subprocess, 
 ROOT=pathlib.Path(__file__).resolve().parents[2] if len(pathlib.Path(__file__).resolve().parents)>2 else pathlib.Path.cwd()
 COMPILER=os.environ.get('WANG_GATE_COMPILER','wang')
 CRYPTO=pathlib.Path(os.environ.get('WANG_CRYPTO_ROOT',str(ROOT.parent/'wang/libraries/wang-crypto')))
-PIN='19bcc762daa36fda8e96c394311f5e5e4b82dc1f'
+PIN='f9fe28aed3b157b57e6e6f276bd0d49af4ed2f2f'
 MODES=('fragment','third_round','wrong_nonce','wrong_proof','wrong_conversation','duplicate','timeout','bad_bson','bad_correlation')
 def cstring(s): return s.encode()+b'\0'
 def doc(pairs):
@@ -103,10 +103,10 @@ if existing:
 else:
     with tempfile.TemporaryDirectory(prefix='wang-mongo-scram-mock.') as td:
         tmp=pathlib.Path(td)
-        (tmp/'Mongo.wang').write_bytes((ROOT/'src/lib.wang').read_bytes())
+        (tmp/'Mongo.wang').write_bytes((ROOT/'src/Lib.wang').read_bytes())
         (tmp/'Scram.wang').write_bytes(subprocess.check_output(['git','-C',str(CRYPTO),'show',f'{PIN}:scram/src/Lib.wang']))
-        (tmp/'Client.wang').write_text((ROOT/'scram/src/Lib.wang').read_text().replace('import mongo;','import "Mongo.wang" as mongo;').replace('import scram;','import "Scram.wang" as scram;'))
-        (tmp/'Main.wang').write_text((ROOT/'scram/tests/MockGate.wang').read_text().replace('import client;','import "Client.wang" as client;'))
+        (tmp/'Client.wang').write_text((ROOT/'scram/src/Lib.wang').read_text().replace('import Mongo;','import "Mongo.wang" as Mongo;').replace('import Scram;','import "Scram.wang" as Scram;'))
+        (tmp/'Main.wang').write_text((ROOT/'scram/tests/MockGate.wang').read_text().replace('import MongoScram;','import "Client.wang" as MongoScram;'))
         subprocess.run([COMPILER,'check',str(tmp/'Main.wang'),'--ownership'],check=True,timeout=30)
         subprocess.run([COMPILER,'build-bin',str(tmp/'Main.wang'),'--no-plugins','-o',str(tmp/'native')],check=True,timeout=60)
         for lane,program in [('vm',[COMPILER,'run',str(tmp/'Main.wang'),'--']),('native',[str(tmp/'native/Main')])]:

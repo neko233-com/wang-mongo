@@ -5,5 +5,5 @@ entry = "src/Lib.wang"
 description = "Bounded recoverable local MongoDB SCRAM-SHA256 OP_MSG client"
 
 [dependencies]
-mongo = { git = "https://github.com/neko233-com/wang-mongo", branch = "main" }
-scram = { git_package = { origin = "https://github.com/neko233-com/wang-crypto", branch = "main", subdir = "scram" } }
+Mongo = { git = "https://github.com/neko233-com/wang-mongo", branch = "main" }
+Scram = { git_package = { origin = "https://github.com/neko233-com/wang-crypto", branch = "main", subdir = "scram" } }

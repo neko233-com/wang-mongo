@@ -1,39 +1,39 @@
-import "../src/lib.wang" as mongo;
+import "../src/Lib.wang" as Mongo;
 
 @Test
 fn bson_encodes_reference_document_and_roundtrips_types() {
-    const d = mongo.NewDoc();
-    mongo.SetString(d, "hello", "world");
-    AssertEq(mongo.Encode(d), "160000000268656c6c6f0006000000776f726c640000");
-    const back = mongo.Decode(mongo.Encode(d));
-    AssertEq(mongo.GetString(back, "hello"), "world");
+    const d = Mongo.NewDoc();
+    Mongo.SetString(d, "hello", "world");
+    AssertEq(Mongo.Encode(d), "160000000268656c6c6f0006000000776f726c640000");
+    const back = Mongo.Decode(Mongo.Encode(d));
+    AssertEq(Mongo.GetString(back, "hello"), "world");
 
-    const x = mongo.NewDoc();
-    mongo.SetDouble(x, "d", 1.0);
-    mongo.SetInt32(x, "i32", 7);
-    mongo.SetInt64(x, "i64", 9000000000);
-    mongo.SetBool(x, "b", true);
-    mongo.SetNull(x, "n");
-    mongo.SetDate(x, "when", 1700000000000);
-    mongo.SetOid(x, "_id", "0123456789abcdef01234567");
-    mongo.SetBinaryHex(x, "bin", "00ff10");
-    const sub = mongo.NewDoc(); mongo.SetString(sub, "k", "v");
-    mongo.SetDoc(x, "sub", sub);
-    const arr = mongo.NewArray(); mongo.PushInt32(arr, 1); mongo.PushString(arr, "two");
-    mongo.SetDoc(x, "arr", arr);
-    const y = mongo.Decode(mongo.Encode(x));
-    AssertEq(mongo.GetDouble(y, "d"), 1.0);
-    AssertEq(mongo.GetInt(y, "i32"), 7);
-    AssertEq(mongo.GetInt(y, "i64"), 9000000000);
-    Assert(mongo.GetBool(y, "b"));
-    AssertEq(mongo.Find(y, "n").Kind, "null");
-    AssertEq(mongo.GetInt(y, "when"), 1700000000000);
-    AssertEq(mongo.Find(y, "_id").Hex, "0123456789abcdef01234567");
-    AssertEq(mongo.Find(y, "bin").Hex, "00ff10");
-    AssertEq(mongo.GetString(mongo.GetDoc(y, "sub"), "k"), "v");
-    AssertEq(mongo.GetArray(y, "arr").Children.Len(), 2);
-    AssertEq(mongo.GetString(mongo.GetArray(y, "arr").Children.Get(1), "x"), "");
-    AssertEq(mongo.GetArray(y, "arr").Children.Get(1).Str, "two");
+    const x = Mongo.NewDoc();
+    Mongo.SetDouble(x, "d", 1.0);
+    Mongo.SetInt32(x, "i32", 7);
+    Mongo.SetInt64(x, "i64", 9000000000);
+    Mongo.SetBool(x, "b", true);
+    Mongo.SetNull(x, "n");
+    Mongo.SetDate(x, "when", 1700000000000);
+    Mongo.SetOid(x, "_id", "0123456789abcdef01234567");
+    Mongo.SetBinaryHex(x, "bin", "00ff10");
+    const sub = Mongo.NewDoc(); Mongo.SetString(sub, "k", "v");
+    Mongo.SetDoc(x, "sub", sub);
+    const arr = Mongo.NewArray(); Mongo.PushInt32(arr, 1); Mongo.PushString(arr, "two");
+    Mongo.SetDoc(x, "arr", arr);
+    const y = Mongo.Decode(Mongo.Encode(x));
+    AssertEq(Mongo.GetDouble(y, "d"), 1.0);
+    AssertEq(Mongo.GetInt(y, "i32"), 7);
+    AssertEq(Mongo.GetInt(y, "i64"), 9000000000);
+    Assert(Mongo.GetBool(y, "b"));
+    AssertEq(Mongo.Find(y, "n").Kind, "null");
+    AssertEq(Mongo.GetInt(y, "when"), 1700000000000);
+    AssertEq(Mongo.Find(y, "_id").Hex, "0123456789abcdef01234567");
+    AssertEq(Mongo.Find(y, "bin").Hex, "00ff10");
+    AssertEq(Mongo.GetString(Mongo.GetDoc(y, "sub"), "k"), "v");
+    AssertEq(Mongo.GetArray(y, "arr").Children.Len(), 2);
+    AssertEq(Mongo.GetString(Mongo.GetArray(y, "arr").Children.Get(1), "x"), "");
+    AssertEq(Mongo.GetArray(y, "arr").Children.Get(1).Str, "two");
 }
 
 fn mongo_mock(addr: Channel<string>, seen: Channel<string>, done: Channel<int>) {
@@ -45,33 +45,33 @@ fn mongo_mock(addr: Channel<string>, seen: Channel<string>, done: Channel<int>) 
     while (run < 3) {
         const head: string = Net.TcpRecvHex(h, 16);
         if (head.Len() < 32) { break; }
-        const length: int64 = mongo.ReadLEPub(head, 0, 4);
+        const length: int64 = Mongo.ReadLEPub(head, 0, 4);
         const body: string = Net.TcpRecvHex(h, (length - 16) as int32);
-        const req: mongo.Node = mongo.Decode(body.Substr(10, body.Len() - 10));
-        AssertEq(mongo.GetString(req,"$db"),"testdb");
-        const req_id: int64 = mongo.ReadLEPub(head, 8, 4);
-        const reply = mongo.NewDoc();
+        const req: Mongo.Node = Mongo.Decode(body.Substr(10, body.Len() - 10));
+        AssertEq(Mongo.GetString(req,"$db"),"testdb");
+        const req_id: int64 = Mongo.ReadLEPub(head, 8, 4);
+        const reply = Mongo.NewDoc();
         const name: string = "";
-        if (mongo.Has(req, "ping")) {
-            mongo.SetDouble(reply, "ok", 1.0);
+        if (Mongo.Has(req, "ping")) {
+            Mongo.SetDouble(reply, "ok", 1.0);
             seen.Send("ping");
-        } else if (mongo.Has(req, "insert")) {
-            seen.Send("insert:" + mongo.GetString(req, "insert") + ":" + ToString(mongo.GetArray(req, "documents").Children.Len()));
-            mongo.SetInt32(reply, "ok", 1);
-            mongo.SetInt32(reply, "n", 1);
+        } else if (Mongo.Has(req, "insert")) {
+            seen.Send("insert:" + Mongo.GetString(req, "insert") + ":" + ToString(Mongo.GetArray(req, "documents").Children.Len()));
+            Mongo.SetInt32(reply, "ok", 1);
+            Mongo.SetInt32(reply, "n", 1);
         } else {
-            seen.Send("find:" + mongo.GetString(req, "find"));
-            mongo.SetInt32(reply, "ok", 1);
-            const cursor = mongo.NewDoc();
-            const batch = mongo.NewArray();
-            const doc = mongo.NewDoc(); mongo.SetString(doc, "name", "王");
-            mongo.PushDoc(batch, doc);
-            mongo.SetDoc(cursor, "firstBatch", batch);
-            mongo.SetDoc(reply, "cursor", cursor);
+            seen.Send("find:" + Mongo.GetString(req, "find"));
+            Mongo.SetInt32(reply, "ok", 1);
+            const cursor = Mongo.NewDoc();
+            const batch = Mongo.NewArray();
+            const doc = Mongo.NewDoc(); Mongo.SetString(doc, "name", "王");
+            Mongo.PushDoc(batch, doc);
+            Mongo.SetDoc(cursor, "firstBatch", batch);
+            Mongo.SetDoc(reply, "cursor", cursor);
         }
-        const bson = mongo.Encode(reply);
+        const bson = Mongo.Encode(reply);
         const total: int64 = 16 + 4 + 1 + bson.Len() / 2;
-        const out = mongo.LeHexPub(total, 4) + "00000000" + mongo.LeHexPub(req_id, 4) + "dd070000" + "00000000" + "00" + bson;
+        const out = Mongo.LeHexPub(total, 4) + "00000000" + Mongo.LeHexPub(req_id, 4) + "dd070000" + "00000000" + "00" + bson;
         Net.TcpSendHex(h, out);
         run += 1;
     }
@@ -89,43 +89,43 @@ fn op_msg_client_ping_insert_find_loopback() {
     const colon: int64 = hp.IndexOf(":");
     const h: string = hp.Substr(0, colon as int32);
     const port: string = hp.Substr((colon + 1) as int32, (hp.Len() - colon - 1) as int32);
-    const c = mongo.Connect(h, port.ToI64(), "testdb");
+    const c = Mongo.Connect(h, port.ToI64(), "testdb");
     const p = c.Ping();
     Assert(p.Ok && p.Reply.Children.Len() >= 1);
     AssertEq(seen.Receive(), "ping");
-    const docs: List<mongo.Node> = List.New();
-    const d = mongo.NewDoc(); mongo.SetString(d, "name", "王"); docs.Push(d);
+    const docs: List<Mongo.Node> = List.New();
+    const d = Mongo.NewDoc(); Mongo.SetString(d, "name", "王"); docs.Push(d);
     const ins = c.Insert("heroes", docs);
-    Assert(ins.Ok && mongo.GetInt(ins.Reply, "n") == 1);
+    Assert(ins.Ok && Mongo.GetInt(ins.Reply, "n") == 1);
     AssertEq(seen.Receive(), "insert:heroes:1");
-    const f = c.Find("heroes", mongo.NewDoc(), 10);
+    const f = c.Find("heroes", Mongo.NewDoc(), 10);
     Assert(f.Ok);
     AssertEq(seen.Receive(), "find:heroes");
-    const batch = mongo.GetArray(mongo.GetDoc(f.Reply, "cursor"), "firstBatch");
+    const batch = Mongo.GetArray(Mongo.GetDoc(f.Reply, "cursor"), "firstBatch");
     AssertEq(batch.Children.Len(), 1);
-    AssertEq(mongo.GetString(batch.Children.Get(0), "name"), "王");
+    AssertEq(Mongo.GetString(batch.Children.Get(0), "name"), "王");
     c.Close();
     AssertEq(done.Receive(), 1);
 }
 
 @Test
 fn SignedBsonValuesMatchWire() {
-    var d = mongo.NewDoc();
-    mongo.SetInt32(d, "x", -1);
-    AssertEq(mongo.Encode(d), "0c000000107800ffffffff00");
-    AssertEq(mongo.GetInt(mongo.Decode("0c000000107800ffffffff00"), "x"), -1);
-    var values = mongo.NewDoc();
-    mongo.SetInt32(values, "min32", -2147483648);
-    mongo.SetInt64(values, "min64", -9223372036854775807 - 1);
-    mongo.SetInt64(values, "neg64", -9000000000);
-    mongo.SetDate(values, "beforeEpoch", -1);
-    mongo.SetDouble(values, "fraction", -0.5);
-    var result = mongo.Decode(mongo.Encode(values));
-    AssertEq(mongo.GetInt(result, "min32"), -2147483648);
-    AssertEq(mongo.GetInt(result, "min64"), -9223372036854775807 - 1);
-    AssertEq(mongo.GetInt(result, "neg64"), -9000000000);
-    AssertEq(mongo.GetInt(result, "beforeEpoch"), -1);
-    AssertEq(mongo.GetDouble(result, "fraction"), -0.5);
+    var d = Mongo.NewDoc();
+    Mongo.SetInt32(d, "x", -1);
+    AssertEq(Mongo.Encode(d), "0c000000107800ffffffff00");
+    AssertEq(Mongo.GetInt(Mongo.Decode("0c000000107800ffffffff00"), "x"), -1);
+    var values = Mongo.NewDoc();
+    Mongo.SetInt32(values, "min32", -2147483648);
+    Mongo.SetInt64(values, "min64", -9223372036854775807 - 1);
+    Mongo.SetInt64(values, "neg64", -9000000000);
+    Mongo.SetDate(values, "beforeEpoch", -1);
+    Mongo.SetDouble(values, "fraction", -0.5);
+    var result = Mongo.Decode(Mongo.Encode(values));
+    AssertEq(Mongo.GetInt(result, "min32"), -2147483648);
+    AssertEq(Mongo.GetInt(result, "min64"), -9223372036854775807 - 1);
+    AssertEq(Mongo.GetInt(result, "neg64"), -9000000000);
+    AssertEq(Mongo.GetInt(result, "beforeEpoch"), -1);
+    AssertEq(Mongo.GetDouble(result, "fraction"), -0.5);
 }
 
 fn WrongResponseMock(address: Channel<string>, finished: Channel<int>) {
@@ -134,13 +134,13 @@ fn WrongResponseMock(address: Channel<string>, finished: Channel<int>) {
     var handle = Net.TcpAccept(listener);
     Net.SetTimeout(handle, 2000);
     var header = Net.TcpRecvHex(handle, 16);
-    var length = mongo.ReadLEPub(header, 0, 4);
+    var length = Mongo.ReadLEPub(header, 0, 4);
     var body = Net.TcpRecvHex(handle, (length - 16) as int32);
-    var requestId = mongo.ReadLEPub(header, 8, 4);
-    var reply = mongo.NewDoc();
-    mongo.SetInt32(reply, "ok", 1);
-    var bson = mongo.Encode(reply);
-    var response = mongo.LeHexPub(21 + bson.Len() / 2, 4) + "00000000" + mongo.LeHexPub(requestId + 1, 4) + "dd0700000000000000" + bson;
+    var requestId = Mongo.ReadLEPub(header, 8, 4);
+    var reply = Mongo.NewDoc();
+    Mongo.SetInt32(reply, "ok", 1);
+    var bson = Mongo.Encode(reply);
+    var response = Mongo.LeHexPub(21 + bson.Len() / 2, 4) + "00000000" + Mongo.LeHexPub(requestId + 1, 4) + "dd0700000000000000" + bson;
     Net.TcpSendHex(handle, response);
     var remaining = Net.TryTcpRecv(handle, 16);
     Net.Close(handle); Net.Close(listener);
@@ -154,7 +154,7 @@ fn WrongResponseIdInvalidatesConnection() {
     wang func WrongResponseMock(address, finished);
     var host = address.Receive();
     var colon = host.IndexOf(":");
-    var client = mongo.Connect(host.Substr(0, colon as int32), host.Substr((colon + 1) as int32, (host.Len() - colon - 1) as int32).ToI64(), "fixture");
+    var client = Mongo.Connect(host.Substr(0, colon as int32), host.Substr((colon + 1) as int32, (host.Len() - colon - 1) as int32).ToI64(), "fixture");
     var first = client.Ping();
     Assert(!first.Ok);
     AssertEq(first.Error, "response_id_mismatch");
@@ -167,23 +167,23 @@ fn WrongResponseIdInvalidatesConnection() {
 
 @Test
 fn OwnedNestedInsertAndLookupAreDetached() {
-    const root=mongo.NewDoc();
-    const nested=mongo.NewDoc();
+    const root=Mongo.NewDoc();
+    const nested=Mongo.NewDoc();
     nested.SetString("value","original");
-    const array=mongo.NewArray();
+    const array=Mongo.NewArray();
     array.PushDoc(nested);
     root.SetDoc("items",array);
     nested.Children.Get(0).Str="changed";
     array.PushString("later");
-    const selected=mongo.GetArray(root,"items");
+    const selected=Mongo.GetArray(root,"items");
     AssertEq(selected.Children.Len(),1);
-    AssertEq(mongo.GetString(selected.Children.Get(0),"value"),"original");
+    AssertEq(Mongo.GetString(selected.Children.Get(0),"value"),"original");
     selected.Children.Get(0).Children.Get(0).Str="detached";
-    const found=mongo.Find(root,"items");
-    AssertEq(mongo.GetString(found.Children.Get(0),"value"),"original");
-    AssertEq(mongo.Encode(root),mongo.Encode(mongo.Decode(mongo.Encode(root))));
-    const scalars=mongo.NewArray();
+    const found=Mongo.Find(root,"items");
+    AssertEq(Mongo.GetString(found.Children.Get(0),"value"),"original");
+    AssertEq(Mongo.Encode(root),Mongo.Encode(Mongo.Decode(Mongo.Encode(root))));
+    const scalars=Mongo.NewArray();
     scalars.PushNull();
-    mongo.PushNull(scalars);
+    Mongo.PushNull(scalars);
     AssertEq(scalars.Children.Len(),2);
 }

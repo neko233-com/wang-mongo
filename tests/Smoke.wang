@@ -1,0 +1,11 @@
+import "../src/Lib.wang" as Mongo;
+
+fn main() {
+    const d = Mongo.NewDoc();
+    Mongo.SetString(d, "hello", "world");
+    Mongo.SetInt32(d, "n", 42);
+    const hex = Mongo.Encode(d);
+    const back = Mongo.Decode(hex);
+    Io.Println(Mongo.GetString(back, "hello"));
+    Io.Println(Mongo.GetInt(back, "n"));
+}

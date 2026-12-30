@@ -6,9 +6,9 @@ cd "$(dirname "$0")/../.."; root="$PWD"; compiler="${WANG_GATE_COMPILER:-wang}";
 scratch=$(mktemp -d /tmp/wang-mongo-scram-live.XXXXXX); cid=""
 cleanup(){ if [[ -n "$cid" ]] && [[ $(docker --context kiri inspect --format '{{index .Config.Labels "wang.fixture"}}' "$cid" 2>/dev/null || true) == mongo-scram-fixture ]];then docker --context kiri stop --time 5 "$cid" >/dev/null 2>&1 || true;fi;rm -rf -- "$scratch"; }
 trap cleanup EXIT HUP INT TERM
-cp src/lib.wang "$scratch/Mongo.wang"; git -C "$crypto" show 19bcc762daa36fda8e96c394311f5e5e4b82dc1f:scram/src/Lib.wang > "$scratch/Scram.wang"
-sed -e 's/^import mongo;/import "Mongo.wang" as mongo;/' -e 's/^import scram;/import "Scram.wang" as scram;/' scram/src/Lib.wang > "$scratch/Client.wang"
-sed -e 's/^import mongo;/import "Mongo.wang" as mongo;/' -e 's/^import client;/import "Client.wang" as client;/' scram/tests/LiveGate.wang > "$scratch/Main.wang"
+cp src/Lib.wang "$scratch/Mongo.wang"; git -C "$crypto" show f9fe28aed3b157b57e6e6f276bd0d49af4ed2f2f:scram/src/Lib.wang > "$scratch/Scram.wang"
+sed -e 's/^import Mongo;/import "Mongo.wang" as Mongo;/' -e 's/^import Scram;/import "Scram.wang" as Scram;/' scram/src/Lib.wang > "$scratch/Client.wang"
+sed -e 's/^import Mongo;/import "Mongo.wang" as Mongo;/' -e 's/^import MongoScram;/import "Client.wang" as MongoScram;/' scram/tests/LiveGate.wang > "$scratch/Main.wang"
 "$compiler" check "$scratch/Main.wang" --ownership; "$compiler" build-bin "$scratch/Main.wang" --no-plugins -o "$scratch/native"
 secret=$(openssl rand -hex 24); root_secret=$(openssl rand -hex 24)
 cid=$(docker --context kiri run --rm --pull never -d --platform linux/arm64 --memory 512m --cpus 1 --pids-limit 256 --label wang.fixture=mongo-scram-fixture --publish 127.0.0.1::27017 -e "MONGO_INITDB_ROOT_USERNAME=fixture_owner" -e "MONGO_INITDB_ROOT_PASSWORD=$root_secret" mongo:7 --wiredTigerCacheSizeGB 0.25 --setParameter diagnosticDataCollectionEnabled=false)

@@ -8,12 +8,12 @@ or external C library dependency. Root legacy plaintext Connect remains
 independent and is not a production default. Explicit checked newer API:
 
 ```wang
-import mongo;
-import client;
-const session=client.OpenLocalScram("127.0.0.1:27017","authdb","game",
+import Mongo;
+import MongoScram;
+const session=MongoScram.OpenLocalScram("127.0.0.1:27017","authdb","game",
     user,password,freshNonce,2000);
 if(session.IsOpen()){
-    const document=mongo.NewDoc();document.SetString("_id","match-1");
+    const document=Mongo.NewDoc();document.SetString("_id","match-1");
     document.SetInt64("score",42);
     const outcome=session.InsertOne("matches",document);
     if(!outcome.Ok&&outcome.UnknownOutcome){ /* reconcile, never resend */ }
@@ -32,7 +32,7 @@ if(session.IsOpen()){
   Unicode SASLprep, replica set/routing or server discovery. SHA1 not used.
 - `Session` operation-only, private owner socket; one synchronous caller,
   `Ping`, `InsertOne`, `FindOne`, `Count`, `DeleteOne`, `Close`, no arbitrary
-  commands, cursors or multi-write. Use caller-owned `mongo.NewDoc` trees,
+  commands, cursors or multi-write. Use caller-owned `Mongo.NewDoc` trees,
   trusted allowlisted collection/filter schema, not arbitrary user operators.
   `DeleteOne` refuses empty filter; `FindOne` requires cursor id0 and exact
   namespace, firstBatch≤1; mutation receipt checks n=0/1 (insert exactly1),
@@ -100,3 +100,5 @@ loopback, 128MiB/1CPU, no compiler in guest. Image
 `sha256:b4af746def5ed229bada1118e66b1699e631168e381d6fdb8efe572ab923f42c`,
 owned guest removed. This is a nontrivial stock0 protocol fixture, not full
 platform/driver/performance signoff. Run `scripts/RunStockGate.sh` explicitly.
+
+Current canonical source migration with strict retirement compiler19f2689 CWANG=0: Root VM5/5, SCRAM admission2/2, strict root and two children ownership clean; independent exact fragmented SCRAM peer actual VM/native1/1 each, crypto pin f9fe28aed3b157b57e6e6f276bd0d49af4ed2f2f. No live Mongo, no new TLS peer claim. Historical earlier dependency pins are evidence only; review current exact source and lock.

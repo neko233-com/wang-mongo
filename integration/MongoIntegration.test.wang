@@ -1,4 +1,4 @@
-import "../src/lib.wang" as mongo;
+import "../src/Lib.wang" as Mongo;
 
 fn Port() -> int64 {
     const result = Sys.OsEnv("WANG_MONGO_PORT");
@@ -13,32 +13,32 @@ fn Port() -> int64 {
 
 @Test
 fn mongo_real_server_ping_insert_find_count_delete() {
-    const c = mongo.Connect("127.0.0.1", Port(), "wang");
+    const c = Mongo.Connect("127.0.0.1", Port(), "wang");
     const p = c.Ping();
     if (!p.Ok) { Panic("ping failed: " + p.Error); }
     const h = c.Hello();
     if (!h.Ok) { Panic("hello failed: " + h.Error); }
     const coll = "wang_it_" + ToString(Time.NowMs());
-    const docs: List<mongo.Node> = List.New();
-    const d = mongo.NewDoc();
-    mongo.SetString(d, "name", "王");
-    mongo.SetInt64(d, "score", 9000000000);
-    mongo.SetBool(d, "active", true);
+    const docs: List<Mongo.Node> = List.New();
+    const d = Mongo.NewDoc();
+    Mongo.SetString(d, "name", "王");
+    Mongo.SetInt64(d, "score", 9000000000);
+    Mongo.SetBool(d, "active", true);
     docs.Push(d);
     const ins = c.Insert(coll, docs);
-    if (!ins.Ok || mongo.GetInt(ins.Reply, "n") != 1) { Panic("insert failed: " + ins.Error); }
-    const filter = mongo.NewDoc();
-    mongo.SetString(filter, "name", "王");
+    if (!ins.Ok || Mongo.GetInt(ins.Reply, "n") != 1) { Panic("insert failed: " + ins.Error); }
+    const filter = Mongo.NewDoc();
+    Mongo.SetString(filter, "name", "王");
     const cnt = c.Count(coll, filter);
-    if (!cnt.Ok || mongo.GetInt(cnt.Reply, "n") != 1) { Panic("count failed: " + cnt.Error); }
+    if (!cnt.Ok || Mongo.GetInt(cnt.Reply, "n") != 1) { Panic("count failed: " + cnt.Error); }
     const f = c.Find(coll, filter, 10);
     if (!f.Ok) { Panic("find failed: " + f.Error); }
-    const batch = mongo.GetArray(mongo.GetDoc(f.Reply, "cursor"), "firstBatch");
+    const batch = Mongo.GetArray(Mongo.GetDoc(f.Reply, "cursor"), "firstBatch");
     if (batch.Children.Len() != 1) { Panic("find batch len=" + ToString(batch.Children.Len())); }
-    AssertEq(mongo.GetString(batch.Children.Get(0), "name"), "王");
-    AssertEq(mongo.GetInt(batch.Children.Get(0), "score"), 9000000000);
-    Assert(mongo.GetBool(batch.Children.Get(0), "active"));
+    AssertEq(Mongo.GetString(batch.Children.Get(0), "name"), "王");
+    AssertEq(Mongo.GetInt(batch.Children.Get(0), "score"), 9000000000);
+    Assert(Mongo.GetBool(batch.Children.Get(0), "active"));
     const del = c.DeleteOne(coll, filter);
-    if (!del.Ok || mongo.GetInt(del.Reply, "n") != 1) { Panic("delete failed: " + del.Error); }
+    if (!del.Ok || Mongo.GetInt(del.Reply, "n") != 1) { Panic("delete failed: " + del.Error); }
     c.Close();
 }

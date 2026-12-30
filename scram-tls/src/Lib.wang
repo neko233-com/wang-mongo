@@ -1,37 +1,37 @@
 // Explicit native TLS adapter around one shared bounded SCRAM/OP_MSG engine.
-import mongo;
-import client;
-import tlsraw;
-class secureWire implements client.TrustedWireTransport {
-    private readonly pipe:tlsraw.Pipe;
+import Mongo;
+import MongoScram;
+import TlsRaw;
+class secureWire implements MongoScram.TrustedWireTransport {
+    private readonly pipe:TlsRaw.Pipe;
     fn IsOpen()->bool{return self.pipe.IsVerified();}
-    fn ReadExact(count:int32,deadline:int64)->client.WireRead {
-        const result=self.pipe.ReadExact(count,deadline);return new client.WireRead{Ok:result.Ok,Data:result.Data};
+    fn ReadExact(count:int32,deadline:int64)->MongoScram.WireRead {
+        const result=self.pipe.ReadExact(count,deadline);return new MongoScram.WireRead{Ok:result.Ok,Data:result.Data};
     }
     fn WriteAll(data:bytes,deadline:int64)->bool{return self.pipe.WriteAll(data,deadline).Ok;}
     fn Close(){self.pipe.Close();}
 }
-class secureSession implements client.Session {
-    private readonly engine:client.TrustedSessionEngine;
+class secureSession implements MongoScram.Session {
+    private readonly engine:MongoScram.TrustedSessionEngine;
     private readonly transport:secureWire;
     private readonly admissionError:string;
     fn IsOpen()->bool{return self.engine.IsAuthenticated()&&self.transport.IsOpen();}
     fn Error()->string{if(self.admissionError!=""){return self.admissionError;}return self.engine.Error();}
-    fn Ping()->client.CommandResult{return self.engine.Ping(self.transport);}
-    fn InsertOne(collection:string,document:mongo.Node)->client.CommandResult{return self.engine.InsertOne(self.transport,collection,document);}
-    fn FindOne(collection:string,filter:mongo.Node)->client.CommandResult{return self.engine.FindOne(self.transport,collection,filter);}
-    fn Count(collection:string,filter:mongo.Node)->client.CommandResult{return self.engine.Count(self.transport,collection,filter);}
-    fn DeleteOne(collection:string,filter:mongo.Node)->client.CommandResult{return self.engine.DeleteOne(self.transport,collection,filter);}
+    fn Ping()->MongoScram.CommandResult{return self.engine.Ping(self.transport);}
+    fn InsertOne(collection:string,document:Mongo.Node)->MongoScram.CommandResult{return self.engine.InsertOne(self.transport,collection,document);}
+    fn FindOne(collection:string,filter:Mongo.Node)->MongoScram.CommandResult{return self.engine.FindOne(self.transport,collection,filter);}
+    fn Count(collection:string,filter:Mongo.Node)->MongoScram.CommandResult{return self.engine.Count(self.transport,collection,filter);}
+    fn DeleteOne(collection:string,filter:Mongo.Node)->MongoScram.CommandResult{return self.engine.DeleteOne(self.transport,collection,filter);}
     fn Close(){self.engine.Close(self.transport);}
 }
 // Mongo TLS is established before any Mongo hello or SCRAM bytes. No
 // plaintext prelude, even on trust failure. One absolute admission deadline.
-pub fn OpenTlsScram(address:string,trustedName:string,caDer:bytes,authDatabase:string,database:string,user:string,password:string,nonce:string,timeoutMs:int32)->client.Session {
-    const valid=client.ValidScramAdmission(authDatabase,database,user,password,nonce,timeoutMs)&&tlsraw.ValidEndpoint(address)&&tlsraw.ValidName(trustedName)&&caDer.Len()>=1&&caDer.Len()<=16384;
+pub fn OpenTlsScram(address:string,trustedName:string,caDer:bytes,authDatabase:string,database:string,user:string,password:string,nonce:string,timeoutMs:int32)->MongoScram.Session {
+    const valid=MongoScram.ValidScramAdmission(authDatabase,database,user,password,nonce,timeoutMs)&&TlsRaw.ValidEndpoint(address)&&TlsRaw.ValidName(trustedName)&&caDer.Len()>=1&&caDer.Len()<=16384;
     var selectedDatabase="";var selectedAddress="";var selectedName="";var selectedDeadline:int64=0;
     if(valid){selectedDatabase=database;selectedAddress=address;selectedName=trustedName;selectedDeadline=Time.NowUs()+(timeoutMs as int64)*1000;}
-    const engine=client.NewTrustedSessionEngine(selectedDatabase,timeoutMs);
-    const pipe=tlsraw.Open(selectedAddress,selectedName,caDer,selectedDeadline);
+    const engine=MongoScram.NewTrustedSessionEngine(selectedDatabase,timeoutMs);
+    const pipe=TlsRaw.Open(selectedAddress,selectedName,caDer,selectedDeadline);
     const transport=new secureWire{pipe:pipe};var error="invalid_connection_options";
     if(valid){
         error="tls_connect_failed";
